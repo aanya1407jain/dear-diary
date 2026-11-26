@@ -10,6 +10,7 @@
 
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
+import type * as bookmarks from "../bookmarks.js";
 import type * as decorations from "../decorations.js";
 import type * as diaries from "../diaries.js";
 import type * as entries from "../entries.js";
@@ -26,6 +27,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   auth: typeof auth;
+  bookmarks: typeof bookmarks;
   decorations: typeof decorations;
   diaries: typeof diaries;
   entries: typeof entries;

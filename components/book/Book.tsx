@@ -45,7 +45,13 @@ type Turn = {
   peel?: boolean;
 };
 
-export type BookHandle = { next: () => void; prev: () => void; goTo: (pos: number) => void };
+export type BookHandle = {
+  next: () => void;
+  prev: () => void;
+  goTo: (pos: number) => void;
+  /** Riffle to a far position: jump most of the way, then curl the last few pages fast. */
+  flipTo: (pos: number) => void;
+};
 
 export type BookProps = {
   pages: PageModel[];
@@ -236,20 +242,59 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
 
   // ---------- programmatic turns (keys, taps, buttons) ----------
   const turnPage = useCallback(
-    (want: "next" | "prev") => {
-      if (disabled || turnRef.current) return;
+    (want: "next" | "prev", fast = false): boolean => {
+      if (disabled || turnRef.current) return false;
       const t = plan(want, "bottom");
-      if (!t) return;
-      if (reducedMotion) return onPosChange(t.to);
+      if (!t) return false;
+      if (reducedMotion) {
+        onPosChange(t.to);
+        return true;
+      }
       const C = cornerOf(W, H, t.geom, t.corner);
       const T = targetOf(W, H, t.geom, t.corner);
       begin(t, t.reverse ? T : C);
-      playPageTurn(1);
+      playPageTurn(fast ? 1.7 : 1);
       requestAnimationFrame(() =>
-        animateTo(t.reverse ? C : T, 620, () => finish(true), H * 0.16, easeInOut),
+        animateTo(t.reverse ? C : T, fast ? 230 : 620, () => finish(true), H * (fast ? 0.08 : 0.16), fast ? easeOut : easeInOut),
       );
+      return true;
     },
     [disabled, plan, reducedMotion, onPosChange, begin, animateTo, finish, W, H],
+  );
+
+  // Quick-flip queue for flipTo().
+  const riffle = useRef<{ left: number; dir: "next" | "prev" }>({ left: 0, dir: "next" });
+  useEffect(() => {
+    if (turn || riffle.current.left <= 0) return;
+    const r = riffle.current;
+    const t = setTimeout(() => {
+      r.left--;
+      if (!turnPage(r.dir, true)) r.left = 0;
+    }, 30);
+    return () => clearTimeout(t);
+  }, [turn, pos, turnPage]);
+
+  const flipTo = useCallback(
+    (target: number) => {
+      const to = Math.max(0, Math.min(maxPos, target));
+      if (to === pos || turnRef.current) return;
+      const dir = to > pos ? "next" : "prev";
+      const dist = Math.abs(to - pos);
+      const minTurnable = spread ? 1 : 0; // spread 0 → 1 can't curl backwards
+      if (reducedMotion || (dir === "prev" && to < minTurnable)) {
+        onPosChange(to);
+        return;
+      }
+      const quick = Math.min(dist, 4);
+      const start = dir === "next" ? to - quick : to + quick;
+      riffle.current = { left: quick, dir };
+      if (start !== pos) onPosChange(start);
+      else {
+        riffle.current.left--;
+        turnPage(dir, true);
+      }
+    },
+    [maxPos, pos, spread, reducedMotion, onPosChange, turnPage],
   );
 
   useImperativeHandle(
@@ -258,8 +303,9 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
       next: () => turnPage("next"),
       prev: () => turnPage("prev"),
       goTo: (p: number) => onPosChange(Math.max(0, Math.min(maxPos, p))),
+      flipTo,
     }),
-    [turnPage, onPosChange, maxPos],
+    [turnPage, onPosChange, maxPos, flipTo],
   );
 
   // Arrow keys (ignored while typing).

@@ -6,6 +6,16 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { DecorView } from "@/components/decor/DecorView";
+import { ContentsView } from "@/components/book/ContentsView";
+import { FindPanel } from "@/components/book/FindPanel";
+import {
+  RibbonMarker,
+  StickyTabs,
+  type TabMark,
+} from "@/components/book/Markers";
+import { useBookmarks } from "@/lib/diaries/useBookmarks";
+import { findInEntry } from "@/lib/editor/find";
+import { Bookshelf } from "./Bookshelf";
 import { clearPhotoCache } from "@/lib/decor/assets";
 import { pageKeyFor, type DecorEl } from "@/lib/decor/types";
 import { useDecorations } from "@/lib/decor/useDecorations";
@@ -31,6 +41,7 @@ import {
   DiaryWriting,
   ReadOnlyColumn,
   type WritingHandle,
+  type DiaryLayout,
 } from "@/components/editor/DiaryWriting";
 import { useDiaries, type Diary } from "@/lib/diaries/useDiaries";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
@@ -103,11 +114,20 @@ export function DeskRoom() {
   const params = useParams<{ id?: string }>();
   const router = useRouter();
 
-  let current: string | null = null;
-  try {
-    current =
-      typeof window !== "undefined" ? localStorage.getItem(CURRENT_KEY) : null;
-  } catch {}
+  const [current, setCurrent] = useState<string | null>(() => {
+    try {
+      return typeof window !== "undefined"
+        ? localStorage.getItem(CURRENT_KEY)
+        : null;
+    } catch {
+      return null;
+    }
+  });
+  const pick = (id: string) => {
+    rememberCurrentDiary(id);
+    setCurrent(id);
+    if (params.id && params.id !== id) router.push("/desk");
+  };
   const diary =
     diaries?.find((d) => d.id === params.id) ??
     diaries?.find((d) => d.id === current) ??
@@ -148,6 +168,8 @@ export function DeskRoom() {
             key={`${diary.id}-${g.size}-${g.lineGap}`}
             diary={diary}
             resolved={resolved}
+            diaries={diaries ?? []}
+            onPickDiary={pick}
           />
         </PaperStyleProvider>
       </GeometryProvider>
@@ -155,7 +177,17 @@ export function DeskRoom() {
   );
 }
 
-function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
+function Room({
+  diary,
+  resolved,
+  diaries,
+  onPickDiary,
+}: {
+  diary: Diary;
+  resolved: ResolvedLook;
+  diaries: Diary[];
+  onPickDiary: (id: string) => void;
+}) {
   const vault = useVault();
   const path = usePathname();
   const router = useRouter();
@@ -166,6 +198,13 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
   const routeOpen = path.startsWith("/diary/");
   useEffect(() => rememberCurrentDiary(diary.id), [diary.id]);
   const decor = useDecorations(diary.id);
+  const marks = useBookmarks(diary.id);
+  const [layout, setLayout] = useState<DiaryLayout>({
+    writingPages: 1,
+    entries: [],
+  });
+  const [finding, setFinding] = useState(false);
+  const [shelf, setShelf] = useState(false);
   /** Page being decorated, with a frozen copy of its writing to show underneath. */
   const [decorating, setDecorating] = useState<{
     page: number;
@@ -277,20 +316,84 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
       openedAtEnd.current = false;
       return;
     }
-    if (openedAtEnd.current || !sync.initial) return;
+    if (openedAtEnd.current || !sync.initial || !marks.loaded) return;
     const t = setTimeout(() => {
       openedAtEnd.current = true;
+      // Open at the ribbon if there is one, otherwise where you last wrote.
+      const ribbon = marks.bookmarks.ribbon;
+      if (ribbon !== null) {
+        setPageIdx(ribbon);
+        return;
+      }
       setPageIdx(FIRST_WRITING_PAGE + writingPages - 1);
       if (!single) setTimeout(() => writingRef.current?.focusEnd(), 60);
     }, 300);
     return () => clearTimeout(t);
-  }, [phase, sync.initial, writingPages, single]);
+  }, [
+    phase,
+    sync.initial,
+    writingPages,
+    single,
+    marks.loaded,
+    marks.bookmarks.ribbon,
+  ]);
+
+  // ── navigation helpers ──
+  const currentPage = single ? pageIdx : pos === 0 ? 0 : 2 * pos;
+  const jumpTo = (page: number) => {
+    const p = Math.max(0, Math.min(pages.length - 1, page));
+    bookRef.current?.flipTo(single ? p : Math.ceil(p / 2));
+  };
+  const entryStart = new Map(layout.entries.map((e) => [e.uid, e.page]));
+  const tabMarks: TabMark[] = marks.bookmarks.tabs.map((t) => ({
+    id: t.id,
+    name: t.name,
+    color: t.color,
+    page: Math.min(
+      pages.length - 1,
+      t.entryUid && entryStart.has(t.entryUid)
+        ? entryStart.get(t.entryUid)! + t.offset
+        : t.page,
+    ),
+  }));
+  const addTab = (name: string, color: string) => {
+    const host = layout.entries.filter((e) => e.page <= currentPage).at(-1);
+    const tab = {
+      id: Math.random().toString(36).slice(2, 10),
+      name,
+      color,
+      page: currentPage,
+      entryUid: currentPage >= FIRST_WRITING_PAGE ? host?.uid : undefined,
+      offset:
+        host && currentPage >= FIRST_WRITING_PAGE ? currentPage - host.page : 0,
+    };
+    void marks.write({
+      ...marks.bookmarks,
+      tabs: [...marks.bookmarks.tabs, tab],
+    });
+  };
+  const placeRibbon = (page: number) =>
+    void marks.write({ ...marks.bookmarks, ribbon: page });
+  const searchJump = (uid: string, query: string, nth: number) => {
+    const ed = writingRef.current?.editor();
+    if (!ed) return;
+    const range = findInEntry(ed.state.doc, uid, query, nth);
+    if (!range) return;
+    if (single) setFinding(false);
+    ed.chain().focus().setTextSelection(range).run();
+    const page = writingRef.current?.pageOf(range.from);
+    if (page != null && !visiblePages.includes(page)) jumpTo(page);
+  };
 
   // Browser back/forward between /desk and /diary/[id].
   useEffect(() => {
     // Syncing with the URL (browser back/forward), so setting state here is intended.
     const next =
-      routeOpen && (phase === "closed" || phase === "lifted") ? "open" : !routeOpen && phase === "open" ? "closing" : null;
+      routeOpen && (phase === "closed" || phase === "lifted")
+        ? "open"
+        : !routeOpen && phase === "open"
+          ? "closing"
+          : null;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (next) setPhase(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -388,6 +491,13 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
             </div>
             <div className="flex items-center gap-3 sm:gap-4">
               <button
+                onClick={() => setFinding((f) => !f)}
+                className="hover:text-paper"
+                aria-label="Find a page: calendar, search, tabs"
+              >
+                🔖<span className="hidden sm:inline"> find</span>
+              </button>
+              <button
                 onClick={() =>
                   setDecorating({
                     page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
@@ -416,6 +526,52 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
         )}
       </AnimatePresence>
 
+      {phase === "closed" && (
+        <button
+          onClick={() => setShelf(true)}
+          className="absolute right-4 top-4 z-40 rounded-full px-3 py-1 font-hand text-xl text-paper/70 hover:text-paper"
+          aria-label="Open your bookshelf"
+        >
+          📚 bookshelf
+        </button>
+      )}
+      <AnimatePresence>
+        {shelf && (
+          <Bookshelf
+            diaries={diaries}
+            currentId={diary.id}
+            onPick={(id) => {
+              setShelf(false);
+              onPickDiary(id);
+            }}
+            onClose={() => setShelf(false)}
+          />
+        )}
+        {finding && phase === "open" && (
+          <FindPanel
+            entries={layout.entries}
+            tabs={tabMarks}
+            rawTabs={marks.bookmarks.tabs}
+            ribbon={marks.bookmarks.ribbon}
+            currentPage={currentPage}
+            getText={() => writingRef.current?.entries() ?? []}
+            onJump={(p) => {
+              if (single) setFinding(false);
+              jumpTo(p);
+            }}
+            onSearchJump={searchJump}
+            onAddTab={addTab}
+            onDeleteTab={(id) =>
+              void marks.write({
+                ...marks.bookmarks,
+                tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
+              })
+            }
+            onRibbonHere={() => placeRibbon(currentPage)}
+            onClose={() => setFinding(false)}
+          />
+        )}
+      </AnimatePresence>
       {(phase === "closed" || phase === "lifted") && (
         <div
           className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70"
@@ -466,6 +622,14 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
               disabled={phase !== "open" || decorating !== null}
               hideLeft={phase !== "open"}
               pageContent={(i) => {
+                if (i === 1)
+                  return (
+                    <ContentsView
+                      entries={layout.entries}
+                      tabs={tabMarks}
+                      onJump={jumpTo}
+                    />
+                  );
                 const els = decor.pages[pageKeyFor(i)]?.elements;
                 const text = turning && snapshot && i >= FIRST_WRITING_PAGE;
                 if (!els?.length && !text) return null;
@@ -495,9 +659,35 @@ function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
                       hidden={turning || !showsWriting}
                       onChange={sync.save}
                       onCaretPage={onCaretPage}
-                      onPageCount={setWritingPages}
+                      onLayout={(l) => {
+                        setWritingPages(l.writingPages);
+                        setLayout(l);
+                      }}
                       onType={onType}
                     />
+                  )}
+                  {phase === "open" && (
+                    <>
+                      <StickyTabs
+                        tabs={tabMarks}
+                        visiblePages={visiblePages}
+                        spineX={spineX}
+                        single={single}
+                        onJump={jumpTo}
+                      />
+                      <RibbonMarker
+                        page={marks.bookmarks.ribbon}
+                        visiblePages={visiblePages}
+                        spineX={spineX}
+                        single={single}
+                        scale={scale}
+                        onPlace={placeRibbon}
+                        onOpen={() =>
+                          marks.bookmarks.ribbon !== null &&
+                          jumpTo(marks.bookmarks.ribbon)
+                        }
+                      />
+                    </>
                   )}
                   <Cover
                     spineX={spineX}

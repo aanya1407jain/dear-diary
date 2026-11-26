@@ -12,10 +12,16 @@ import { FIRST_WRITING_PAGE } from "@/components/book/pages";
 import { useGeometry, type Geometry } from "@/lib/book/geometry";
 import { FormatBubble } from "./FormatBubble";
 
+/** A day's entry and the book page it starts on. */
+export type EntryPlace = { uid: string; date: string; page: number; endPage: number };
+export type DiaryLayout = { writingPages: number; entries: EntryPlace[] };
+
 export type WritingHandle = {
   html: () => string;
   entries: () => Entry[];
   focusEnd: () => void;
+  /** Book page that a document position is laid out on. */
+  pageOf: (pos: number) => number | null;
   editor: () => Editor | null;
 };
 
@@ -31,7 +37,8 @@ export type WritingProps = {
   /** The caret moved to a page that isn't on screen. */
   onCaretPage: (pageIndex: number) => void;
   /** Number of writing pages the text needs (from paginate()). */
-  onPageCount: (writingPages: number) => void;
+  /** Where things landed after layout: page count + each day's first page. */
+  onLayout: (layout: DiaryLayout) => void;
   onType?: () => void;
 };
 
@@ -58,7 +65,7 @@ function measureBlocks(root: HTMLElement, scale: number, lineGap: number): Block
  * sit exactly in those pages' writing areas, and clipped to them.
  */
 export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function DiaryWriting(
-  { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onPageCount, onType },
+  { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onLayout, onType },
   ref,
 ) {
   const g = useGeometry();
@@ -70,11 +77,11 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
   visibleRef.current = visiblePages;
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
-  const cbs = useRef({ onChange, onCaretPage, onPageCount, onType });
-  cbs.current = { onChange, onCaretPage, onPageCount, onType };
+  const cbs = useRef({ onChange, onCaretPage, onLayout, onType });
+  cbs.current = { onChange, onCaretPage, onLayout, onType };
 
   const checkCaret = useCallback((editor: Editor) => {
-    if (!editor.isFocused) return;
+    if (!editor.view.hasFocus()) return;
     const dom = editor.view.dom as HTMLElement;
     try {
       const at = editor.view.coordsAtPos(editor.state.selection.head);
@@ -93,8 +100,23 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
     clearTimeout(measureTimer.current);
     measureTimer.current = setTimeout(() => {
       const geo = geoRef.current;
-      const layout = paginate(measureBlocks(editor.view.dom as HTMLElement, scaleRef.current, geo.lineGap), geo.lines);
-      cbs.current.onPageCount(layout.pageCount);
+      const root = editor.view.dom as HTMLElement;
+      const layout = paginate(measureBlocks(root, scaleRef.current, geo.lineGap), geo.lines);
+      const entries: EntryPlace[] = [];
+      const kids = Array.from(root.children) as HTMLElement[];
+      kids.forEach((el, i) => {
+        if (!el.classList.contains("dateline")) return;
+        const p = layout.placements[i];
+        if (!p) return;
+        if (entries.length) entries[entries.length - 1].endPage = FIRST_WRITING_PAGE + (layout.placements[i - 1]?.endPage ?? p.page);
+        entries.push({ uid: el.dataset.uid ?? "", date: el.dataset.date ?? "", page: FIRST_WRITING_PAGE + p.page, endPage: FIRST_WRITING_PAGE + p.page });
+      });
+      // Cross-check with the columns the browser actually laid out (they must agree;
+      // if a font was still loading when we measured, trust the real layout).
+      const realCols = Math.max(1, Math.round((root.scrollWidth + (geo.W - geo.contentW)) / geo.W));
+      const pageCount = Math.max(layout.pageCount, realCols);
+      if (entries.length) entries[entries.length - 1].endPage = FIRST_WRITING_PAGE + pageCount - 1;
+      cbs.current.onLayout({ writingPages: pageCount, entries });
     }, 120);
   }, []);
 
@@ -150,10 +172,35 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       html: () => editor?.getHTML() ?? "",
       entries: () => (editor ? entriesFromDoc(editor.getJSON()) : []),
       focusEnd: () => editor?.commands.focus("end"),
+      pageOf: (pos: number) => {
+        if (!editor) return null;
+        try {
+          const at = editor.view.coordsAtPos(pos);
+          const box = (editor.view.dom as HTMLElement).getBoundingClientRect();
+          const x = (at.left - box.left) / scaleRef.current;
+          const { W, contentW } = geoRef.current;
+          return FIRST_WRITING_PAGE + Math.max(0, Math.floor((x + (W - contentW) / 2) / W));
+        } catch {
+          return null;
+        }
+      },
       editor: () => editor,
     }),
     [editor],
   );
+
+  // Re-measure when the handwriting font finishes loading or the text area changes size.
+  useEffect(() => {
+    if (!editor) return;
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure(editor));
+    const ro = new ResizeObserver(() => measure(editor));
+    ro.observe(editor.view.dom);
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
+  }, [editor, measure]);
 
   // Flush the pending debounce when unmounting.
   useEffect(
@@ -165,14 +212,14 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
   );
 
   // Where to put the text: the first visible writing page's column goes in that page's writing area.
-  const firstVisible = Math.min(...visiblePages);
-  const firstCol = firstVisible - FIRST_WRITING_PAGE;
-  const firstPageLeft = visiblePages.length === 2 ? 0 : spineX; // spread: left page at x=0
-  const flowLeft = firstPageLeft + g.contentLeft - firstCol * g.W;
-
-  // Clip to the visible pages' writing areas (spread: both pages).
-  const clipLeft = firstPageLeft;
-  const clipWidth = visiblePages.length * g.W;
+  // Only the writing pages on screen get the editor (the contents page stays clickable).
+  const writingVisible = visiblePages.filter((p) => p >= FIRST_WRITING_PAGE);
+  const first = writingVisible.length ? Math.min(...writingVisible) : FIRST_WRITING_PAGE;
+  const spread = visiblePages.length === 2;
+  const pageX = (p: number) => (spread ? (p % 2 === 1 ? 0 : g.W) : spineX);
+  const clipLeft = pageX(first);
+  const clipWidth = Math.max(1, writingVisible.length) * g.W;
+  const flowLeft = clipLeft + g.contentLeft - (first - FIRST_WRITING_PAGE) * g.W;
 
   return (
     <div
