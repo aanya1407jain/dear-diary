@@ -2,7 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/auth/server";
 
 /** Pages that need a signed-in account. */
-const PRIVATE_PREFIXES = ["/desk", "/diary", "/setup", "/settings", "/letters"];
+const PRIVATE_PREFIXES = [
+  "/desk",
+  "/diary",
+  "/setup",
+  "/unlock",
+  "/recover",
+  "/settings",
+  "/letters",
+];
 /** Pages a signed-in person shouldn't land on. */
 const AUTH_PAGES = ["/login", "/signup"];
 

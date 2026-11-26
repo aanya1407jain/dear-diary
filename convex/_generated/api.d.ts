@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as diaries from "../diaries.js";
+import type * as keyMaterial from "../keyMaterial.js";
 import type * as lib_owner from "../lib/owner.js";
 import type * as pages from "../pages.js";
 import type * as users from "../users.js";
@@ -23,6 +24,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   diaries: typeof diaries;
+  keyMaterial: typeof keyMaterial;
   "lib/owner": typeof lib_owner;
   pages: typeof pages;
   users: typeof users;

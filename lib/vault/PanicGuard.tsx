@@ -1,0 +1,57 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useVault } from "./VaultProvider";
+
+const DECOY = "/notes";
+const CORNER = 64; // px hot zone in the top-right corner
+
+/**
+ * Panic / quick hide. Any of these locks the diary and swaps to a boring
+ * to-do list, replacing history so "Back" doesn't return to the diary:
+ *   • Esc Esc (within 0.6 s)
+ *   • triple-tap anywhere (within 0.6 s)
+ *   • double-tap the top-right corner
+ */
+export function PanicGuard() {
+  const { lock } = useVault();
+  const escAt = useRef(0);
+  const taps = useRef<number[]>([]);
+  const cornerAt = useRef(0);
+
+  useEffect(() => {
+    const hide = () => {
+      lock();
+      document.title = "Notes";
+      window.location.replace(DECOY);
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const now = performance.now();
+      if (now - escAt.current < 600) hide();
+      escAt.current = now;
+    };
+
+    const onPointer = (e: PointerEvent) => {
+      const now = performance.now();
+      taps.current = [...taps.current.filter((t) => now - t < 600), now];
+      if (taps.current.length >= 3) return hide();
+
+      const inCorner = e.clientX > window.innerWidth - CORNER && e.clientY < CORNER;
+      if (inCorner) {
+        if (now - cornerAt.current < 400) return hide();
+        cornerAt.current = now;
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [lock]);
+
+  return null;
+}

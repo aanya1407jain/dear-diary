@@ -38,6 +38,12 @@ export default defineSchema({
     wrappedMasterKey: sealed,
     /** Master key wrapped with the recovery-phrase key. */
     wrappedRecoveryKey: sealed,
+    /**
+     * SHA-256 of a one-way "proof" derived from the master key. Changing the
+     * passphrase requires the proof, so someone with only the account login
+     * can't overwrite the wrapped key and lock the owner out.
+     */
+    proofHash: v.bytes(),
     updatedAt: v.number(),
   }).index("by_user", ["userId"]),
 

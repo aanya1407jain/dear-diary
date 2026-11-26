@@ -39,8 +39,18 @@ Set them on your deployment (`npx convex env set NAME value`):
 
 - **Account login** (Convex Auth, email+password / magic link / Google): only
   decides who can sync. The refresh token lives in an httpOnly cookie.
-- **Diary key** (Phase 2): a passphrase that never leaves the device. Every
-  word is encrypted before it reaches Convex.
+- **Diary key** (`lib/crypto`): passphrase → Argon2id (64 MiB, 3 passes) →
+  wraps a random master key (XChaCha20-Poly1305). A 24-word BIP39 recovery
+  phrase wraps the same master key. Convex stores only the salt, the two
+  wrapped keys and a SHA-256 "proof hash" (needed to change the passphrase).
+- **Quick lock** (`lib/vault/device.ts`): PIN (Argon2id) or fingerprint/face
+  (WebAuthn PRF) wraps a local copy of the master key, wrapped again by a
+  non-extractable WebCrypto key in IndexedDB. 10 wrong PINs wipe it.
+- **Auto-lock / panic** (`lib/vault`): locks on tab hide, after idle minutes
+  (default 2), and on Esc Esc / triple-tap / double-tap top-right corner,
+  which also swaps to a plain to-do list at `/notes`.
+
+Run the crypto tests with `npm test`.
 - Convex has no row-level security, so every function goes through
   `convex/lib/owner.ts` (`requireUserId` + `getOwned`).
 - `proxy.ts` sets a strict nonce-based CSP, `no-store` caching and

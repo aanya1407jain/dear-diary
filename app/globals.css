@@ -137,3 +137,20 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing the recovery card: plain paper, no room, no grain. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  .room-grain::after,
+  .room-grain > a {
+    display: none !important;
+  }
+  .paper {
+    box-shadow: none !important;
+    background: #fff !important;
+    clip-path: none !important;
+  }
+}
