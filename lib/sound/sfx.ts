@@ -1,0 +1,123 @@
+"use client";
+
+/**
+ * Tiny procedural sounds (Web Audio): no files to download, nothing to
+ * license, and they're quiet by default. Ambient loops (rain, lo-fi) will
+ * use Howler + real audio in phase 7.
+ */
+
+let ctx: AudioContext | null = null;
+let enabled = true;
+let volume = 0.35;
+
+export function setSoundEnabled(on: boolean) {
+  enabled = on;
+}
+export function setSoundVolume(v: number) {
+  volume = Math.max(0, Math.min(1, v));
+}
+
+function ac(): AudioContext | null {
+  if (!enabled || typeof window === "undefined") return null;
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+function noise(c: AudioContext, seconds: number) {
+  const buf = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
+  const d = buf.getChannelData(0);
+  // Pinkish noise: smoother than white, more like paper fibres.
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < d.length; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + w * 0.029591;
+    b1 = 0.985 * b1 + w * 0.032534;
+    b2 = 0.95 * b2 + w * 0.048056;
+    d[i] = (b0 + b1 + b2 + w * 0.05) * 1.6;
+  }
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  return src;
+}
+
+/** A soft paper swish. `speed` 0.5–1.5 changes the length and brightness. */
+export function playPageTurn(speed = 1) {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const dur = 0.42 / speed;
+  const src = noise(c, dur + 0.05);
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(900 * speed, t);
+  bp.frequency.exponentialRampToValueAtTime(3200 * speed, t + dur * 0.6);
+  bp.frequency.exponentialRampToValueAtTime(1400 * speed, t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.55 * volume, t + dur * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
+/** Leather creak for the cover: a slow, rough, low wobble. */
+export function playCreak() {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const dur = 0.75;
+  const osc = c.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(70, t);
+  osc.frequency.linearRampToValueAtTime(110, t + dur * 0.5);
+  osc.frequency.linearRampToValueAtTime(85, t + dur);
+  // Stick-slip roughness.
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 28;
+  const lfoGain = c.createGain();
+  lfoGain.gain.value = 0.6;
+  const amp = c.createGain();
+  amp.gain.value = 0;
+  lfo.connect(lfoGain).connect(amp.gain);
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 600;
+  const env = c.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.18 * volume, t + 0.12);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(amp).connect(lp).connect(env).connect(c.destination);
+  osc.start(t);
+  lfo.start(t);
+  osc.stop(t + dur);
+  lfo.stop(t + dur);
+  // and a little paper under it
+  setTimeout(() => playPageTurn(0.7), 250);
+}
+
+/** Brass clasp click. */
+export function playClick() {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const src = noise(c, 0.06);
+  const hp = c.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 2500;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.7 * volume, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  src.connect(hp).connect(g).connect(c.destination);
+  src.start(t);
+  const ping = c.createOscillator();
+  ping.frequency.value = 2300;
+  const pg = c.createGain();
+  pg.gain.setValueAtTime(0.08 * volume, t);
+  pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  ping.connect(pg).connect(c.destination);
+  ping.start(t);
+  ping.stop(t + 0.12);
+}
