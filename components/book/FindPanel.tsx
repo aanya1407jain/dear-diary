@@ -69,7 +69,7 @@ export function FindPanel({
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 40, opacity: 0 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      className="paper fixed inset-x-2 bottom-2 z-[60] flex max-h-[70dvh] flex-col rounded-lg sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-16 sm:w-[340px]"
+      className="paper fixed inset-x-2 bottom-2 z-[60] flex max-h-[70dvh] flex-col rounded-lg sm:left-auto sm:bottom-auto sm:right-4 sm:top-16 sm:w-[340px]"
       role="dialog"
       aria-label="Find a page"
     >

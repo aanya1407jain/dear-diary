@@ -45,7 +45,9 @@ export function useDecorations(diaryId: Id<"diaries">) {
     async (pageKey: string, elements: DecorEl[]) => {
       const baseRev = pages[pageKey]?.rev ?? 0;
       const data = await vault.withMasterKey((k) => sealJson(k, elements, CTX));
-      const res = await saveMut({ diaryId, pageKey, baseRev, data });
+      let res = await saveMut({ diaryId, pageKey, baseRev, data });
+      // Saved elsewhere meanwhile (another tab/device): you just edited what you saw, so yours wins.
+      if (res.status !== "ok") res = await saveMut({ diaryId, pageKey, baseRev: res.rev, data });
       if (res.status !== "ok") throw new Error("CONFLICT");
       setPages((p) => ({ ...p, [pageKey]: { rev: res.rev, elements } }));
     },

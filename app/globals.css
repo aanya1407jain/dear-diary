@@ -60,8 +60,13 @@ body {
 }
 
 /* A sheet of paper: grain + soft vignette + lift shadow. */
+/* Layered so utilities like `fixed` / `absolute` on a .paper element win. */
+@layer components {
+  .paper {
+    position: relative;
+  }
+}
 .paper {
-  position: relative;
   background-color: var(--paper);
   color: var(--ink);
   background-image:
@@ -326,7 +331,7 @@ body {
 
 /* 3am mode: the chrome fades away until you reach for it */
 .dd-night .dd-chrome {
-  opacity: 0.22;
+  opacity: 0.75;
   transition: opacity 0.6s ease;
 }
 .dd-night .dd-chrome:hover,

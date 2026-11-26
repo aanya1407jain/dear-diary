@@ -245,7 +245,14 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
     (want: "next" | "prev", fast = false): boolean => {
       if (disabled || turnRef.current) return false;
       const t = plan(want, "bottom");
-      if (!t) return false;
+      if (!t) {
+        // Spread 1 → 0 (back to the front page) can't curl backwards; just go there.
+        if (want === "prev" && spread && pos === 1) {
+          onPosChange(0);
+          return true;
+        }
+        return false;
+      }
       if (reducedMotion) {
         onPosChange(t.to);
         return true;
@@ -259,7 +266,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
       );
       return true;
     },
-    [disabled, plan, reducedMotion, onPosChange, begin, animateTo, finish, W, H],
+    [disabled, plan, spread, pos, reducedMotion, onPosChange, begin, animateTo, finish, W, H],
   );
 
   // Quick-flip queue for flipTo().

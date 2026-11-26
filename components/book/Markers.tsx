@@ -11,12 +11,6 @@ type Common = {
   single: boolean;
 };
 
-/** Stage x of a visible page's left edge. */
-function pageLeft(p: number, single: boolean, spineX: number, W: number) {
-  if (single) return spineX;
-  return p % 2 === 1 ? 0 : W;
-}
-
 /**
  * The ribbon bookmark. Lies across its page when that page is open;
  * otherwise its tail peeks out of the bottom of the book. Drag the tail
@@ -34,8 +28,10 @@ export function RibbonMarker({
   const { W, H } = useGeometry();
   const ref = useRef<HTMLDivElement>(null);
   const showing = page !== null && visiblePages.includes(page);
+  // When open on its page the ribbon lies in the gutter, beside the spine, so it never covers writing.
+  const gutter = (p: number) => (single ? spineX + 16 : p % 2 === 1 ? W - 16 : W + 16);
   const x = showing
-    ? pageLeft(page!, single, spineX, W) + W * 0.68
+    ? gutter(page!)
     : single
       ? spineX + W * 0.68
       : page !== null && page < Math.min(...visiblePages)
@@ -60,13 +56,13 @@ export function RibbonMarker({
           aria-hidden
           className="absolute"
           style={{
-            left: 0,
             top: -12,
-            width: 18,
+            left: 4,
+            width: 10,
             height: H + 12,
             background: "linear-gradient(90deg, color-mix(in oklab, var(--ribbon) 80%, black), var(--ribbon) 30%, color-mix(in oklab, var(--ribbon) 85%, white) 55%, var(--ribbon) 75%, color-mix(in oklab, var(--ribbon) 80%, black))",
             boxShadow: "2px 2px 4px rgba(0,0,0,.25)",
-            opacity: 0.96,
+            opacity: 0.85,
           }}
         />
       )}

@@ -29,11 +29,11 @@ export const save = mutation({
       .withIndex("by_diary_page", (q) => q.eq("diaryId", diaryId).eq("pageKey", pageKey))
       .unique();
     if (!cur) {
-      if (baseRev !== 0) return { status: "conflict" as const };
+      if (baseRev !== 0) return { status: "conflict" as const, rev: 0 };
       await ctx.db.insert("decorations", { userId, diaryId, pageKey, data, rev: 1, updatedAt: Date.now() });
       return { status: "ok" as const, rev: 1 };
     }
-    if (cur.rev !== baseRev) return { status: "conflict" as const };
+    if (cur.rev !== baseRev) return { status: "conflict" as const, rev: cur.rev };
     await ctx.db.patch("decorations", cur._id, { data, rev: cur.rev + 1, updatedAt: Date.now() });
     return { status: "ok" as const, rev: cur.rev + 1 };
   },

@@ -68,7 +68,7 @@ import {
 } from "@/lib/sound/sfx";
 import { useEntrySync, type Entry } from "@/lib/sync/useEntrySync";
 import { useVault } from "@/lib/vault/VaultProvider";
-import { DeskScene } from "./DeskScene";
+import { Above, DeskScene } from "./DeskScene";
 
 type Phase = "closed" | "lifted" | "unclasped" | "opening" | "open" | "closing";
 
@@ -392,7 +392,8 @@ function Room({
       openedAtEnd.current = false;
       return;
     }
-    if (openedAtEnd.current || !sync.initial || !marks.loaded || !decor.loaded) return;
+    if (openedAtEnd.current || !sync.initial || !marks.loaded || !decor.loaded)
+      return;
     const t = setTimeout(() => {
       openedAtEnd.current = true;
       // Open at the ribbon if there is one, otherwise where you last wrote.
@@ -587,203 +588,205 @@ function Room({
   return (
     <div className={night ? "dd-night" : undefined}>
       <DeskScene dim={phase === "open"} night={night} scene={resolved.scene}>
-        {/* chrome */}
-        <AnimatePresence>
-          {phase === "open" && (
-            <motion.nav
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              aria-label="Diary"
-              className="dd-chrome absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-2 py-2 font-hand text-lg sm:px-5 sm:py-3 sm:text-xl"
-            >
-              <div className="dd-glass flex items-center">
-                <button
-                  onClick={close}
-                  className="dd-glass-btn"
-                  aria-label="Close the diary"
-                >
-                  ←<span className="hidden sm:inline"> close</span>
-                </button>
-              </div>
-              <div className="dd-glass flex items-center">
-                <button
-                  onClick={() => bookRef.current?.prev()}
-                  aria-label="Previous page"
-                  className="dd-glass-btn"
-                >
-                  ‹
-                </button>
-                <span
-                  className="hidden min-w-32 text-center text-base opacity-75 md:inline"
-                  aria-live="polite"
-                >
-                  {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
-                </span>
-                <button
-                  onClick={() => bookRef.current?.next()}
-                  aria-label="Next page"
-                  className="dd-glass-btn"
-                >
-                  ›
-                </button>
-              </div>
-              <div className="dd-glass flex items-center">
-                <button
-                  onClick={() => {
-                    setMoods(
-                      Object.fromEntries(
-                        (writingRef.current?.entries() ?? [])
-                          .filter((e) => e.mood)
-                          .map((e) => [e.date, moodEmoji(e.mood)]),
-                      ),
-                    );
-                    setFinding((f) => !f);
-                  }}
-                  className="dd-glass-btn"
-                  aria-label="Find a page: calendar, search, tabs"
-                  title="find"
-                >
-                  🔖<span className="hidden lg:inline"> find</span>
-                </button>
-                <button
-                  onClick={() =>
-                    setDecorating({
-                      page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
-                      html: writingRef.current?.html() ?? "",
-                    })
-                  }
-                  className="dd-glass-btn"
-                  aria-label="Decorate this page"
-                  title="decorate"
-                >
-                  ✿<span className="hidden lg:inline"> decorate</span>
-                </button>
-                {currentPage >= FIRST_WRITING_PAGE && (
+        <Above>
+          {/* chrome */}
+          <AnimatePresence>
+            {phase === "open" && (
+              <motion.nav
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                aria-label="Diary"
+                className="dd-chrome absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-2 py-2 font-hand text-lg sm:px-5 sm:py-3 sm:text-xl"
+              >
+                <div className="dd-glass flex items-center">
                   <button
-                    onClick={() => writingRef.current?.newPage()}
+                    onClick={close}
                     className="dd-glass-btn"
-                    aria-label="Start a new page (Ctrl or Cmd + Enter)"
-                    title="new page (Ctrl/⌘ + Enter)"
+                    aria-label="Close the diary"
                   >
-                    📄<span className="hidden lg:inline"> new page</span>
+                    ←<span className="hidden sm:inline"> close</span>
                   </button>
-                )}
-                <button
-                  onClick={() => setLetters(true)}
-                  className="dd-glass-btn"
-                  aria-label="Unsent letters"
-                  title="letters"
-                >
-                  ✉<span className="hidden lg:inline"> letters</span>
-                </button>
-                {currentPage >= FIRST_WRITING_PAGE && (
+                </div>
+                <div className="dd-glass flex items-center">
+                  <button
+                    onClick={() => bookRef.current?.prev()}
+                    aria-label="Previous page"
+                    className="dd-glass-btn"
+                  >
+                    ‹
+                  </button>
+                  <span
+                    className="hidden min-w-32 text-center text-base opacity-75 md:inline"
+                    aria-live="polite"
+                  >
+                    {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
+                  </span>
+                  <button
+                    onClick={() => bookRef.current?.next()}
+                    aria-label="Next page"
+                    className="dd-glass-btn"
+                  >
+                    ›
+                  </button>
+                </div>
+                <div className="dd-glass flex items-center">
                   <button
                     onClick={() => {
-                      const host = layout.entries
-                        .filter((e) => e.page <= currentPage)
-                        .at(-1);
-                      if (host)
-                        setTearing({
-                          uid: host.uid,
-                          date: host.date,
-                          page: currentPage,
-                          html: writingRef.current?.html() ?? "",
-                        });
+                      setMoods(
+                        Object.fromEntries(
+                          (writingRef.current?.entries() ?? [])
+                            .filter((e) => e.mood)
+                            .map((e) => [e.date, moodEmoji(e.mood)]),
+                        ),
+                      );
+                      setFinding((f) => !f);
                     }}
                     className="dd-glass-btn"
-                    aria-label="Tear out or burn this day"
-                    title="let go"
+                    aria-label="Find a page: calendar, search, tabs"
+                    title="find"
                   >
-                    🔥<span className="hidden lg:inline"> let go</span>
+                    🔖<span className="hidden xl:inline"> find</span>
                   </button>
-                )}
-                <Link
-                  href={`/create?edit=${diary.id}`}
-                  className="dd-glass-btn"
-                  aria-label="Customise this diary"
-                  title="customise"
-                >
-                  🎨<span className="hidden lg:inline"> customise</span>
-                </Link>
-                <Link
-                  href="/settings"
-                  className="dd-glass-btn"
-                  aria-label="Settings"
-                  title="settings"
-                >
-                  ⚙<span className="hidden lg:inline"> settings</span>
-                </Link>
-                <button
-                  onClick={() => vault.lock()}
-                  className="dd-glass-btn"
-                  aria-label="Lock the diary"
-                  title="lock"
-                >
-                  🔒<span className="hidden lg:inline"> lock</span>
-                </button>
-              </div>
-            </motion.nav>
-          )}
-        </AnimatePresence>
+                  <button
+                    onClick={() =>
+                      setDecorating({
+                        page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
+                        html: writingRef.current?.html() ?? "",
+                      })
+                    }
+                    className="dd-glass-btn"
+                    aria-label="Decorate this page"
+                    title="decorate"
+                  >
+                    ✿<span className="hidden xl:inline"> decorate</span>
+                  </button>
+                  {currentPage >= FIRST_WRITING_PAGE && (
+                    <button
+                      onClick={() => writingRef.current?.newPage()}
+                      className="dd-glass-btn"
+                      aria-label="Start a new page (Ctrl or Cmd + Enter)"
+                      title="new page (Ctrl/⌘ + Enter)"
+                    >
+                      📄<span className="hidden xl:inline"> new page</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setLetters(true)}
+                    className="dd-glass-btn"
+                    aria-label="Unsent letters"
+                    title="letters"
+                  >
+                    ✉<span className="hidden xl:inline"> letters</span>
+                  </button>
+                  {currentPage >= FIRST_WRITING_PAGE && (
+                    <button
+                      onClick={() => {
+                        const host = layout.entries
+                          .filter((e) => e.page <= currentPage)
+                          .at(-1);
+                        if (host)
+                          setTearing({
+                            uid: host.uid,
+                            date: host.date,
+                            page: currentPage,
+                            html: writingRef.current?.html() ?? "",
+                          });
+                      }}
+                      className="dd-glass-btn"
+                      aria-label="Tear out or burn this day"
+                      title="let go"
+                    >
+                      🔥<span className="hidden xl:inline"> let go</span>
+                    </button>
+                  )}
+                  <Link
+                    href={`/create?edit=${diary.id}`}
+                    className="dd-glass-btn"
+                    aria-label="Customise this diary"
+                    title="customise"
+                  >
+                    🎨<span className="hidden xl:inline"> customise</span>
+                  </Link>
+                  <Link
+                    href="/settings"
+                    className="dd-glass-btn"
+                    aria-label="Settings"
+                    title="settings"
+                  >
+                    ⚙<span className="hidden xl:inline"> settings</span>
+                  </Link>
+                  <button
+                    onClick={() => vault.lock()}
+                    className="dd-glass-btn"
+                    aria-label="Lock the diary"
+                    title="lock"
+                  >
+                    🔒<span className="hidden xl:inline"> lock</span>
+                  </button>
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
 
-        {phase === "closed" && (
-          <button
-            onClick={() => setShelf(true)}
-            className="dd-glass dd-glass-btn absolute right-3 top-3 z-40 font-hand text-xl sm:right-5 sm:top-4"
-            aria-label="Open your bookshelf"
-          >
-            📚 bookshelf
-          </button>
-        )}
-        <AnimatePresence>
-          {shelf && (
-            <Bookshelf
-              diaries={diaries}
-              currentId={diary.id}
-              onPick={(id) => {
-                setShelf(false);
-                onPickDiary(id);
-              }}
-              onClose={() => setShelf(false)}
-            />
+          {phase === "closed" && (
+            <button
+              onClick={() => setShelf(true)}
+              className="dd-glass dd-glass-btn absolute right-3 top-3 z-40 font-hand text-xl sm:right-5 sm:top-4"
+              aria-label="Open your bookshelf"
+            >
+              📚 bookshelf
+            </button>
           )}
-          {finding && phase === "open" && (
-            <FindPanel
-              entries={layout.entries}
-              tabs={tabMarks}
-              rawTabs={marks.bookmarks.tabs}
-              ribbon={marks.bookmarks.ribbon}
-              currentPage={currentPage}
-              getText={() => writingRef.current?.entries() ?? []}
-              moods={moods}
-              onJump={(p) => {
-                if (single) setFinding(false);
-                jumpTo(p);
-              }}
-              onSearchJump={searchJump}
-              onAddTab={addTab}
-              onDeleteTab={(id) =>
-                void marks.write({
-                  ...marks.bookmarks,
-                  tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
-                })
-              }
-              onRibbonHere={() => placeRibbon(currentPage)}
-              onClose={() => setFinding(false)}
-            />
+          <AnimatePresence>
+            {shelf && (
+              <Bookshelf
+                diaries={diaries}
+                currentId={diary.id}
+                onPick={(id) => {
+                  setShelf(false);
+                  onPickDiary(id);
+                }}
+                onClose={() => setShelf(false)}
+              />
+            )}
+            {finding && phase === "open" && (
+              <FindPanel
+                entries={layout.entries}
+                tabs={tabMarks}
+                rawTabs={marks.bookmarks.tabs}
+                ribbon={marks.bookmarks.ribbon}
+                currentPage={currentPage}
+                getText={() => writingRef.current?.entries() ?? []}
+                moods={moods}
+                onJump={(p) => {
+                  if (single) setFinding(false);
+                  jumpTo(p);
+                }}
+                onSearchJump={searchJump}
+                onAddTab={addTab}
+                onDeleteTab={(id) =>
+                  void marks.write({
+                    ...marks.bookmarks,
+                    tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
+                  })
+                }
+                onRibbonHere={() => placeRibbon(currentPage)}
+                onClose={() => setFinding(false)}
+              />
+            )}
+          </AnimatePresence>
+          {(phase === "closed" || phase === "lifted") && (
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center"
+              aria-live="polite"
+            >
+              <span className="dd-glass inline-block px-4 py-1 font-hand text-xl">
+                {phase === "closed" ? "tap your diary" : closureHint}
+              </span>
+            </div>
           )}
-        </AnimatePresence>
-        {(phase === "closed" || phase === "lifted") && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center"
-            aria-live="polite"
-          >
-            <span className="dd-glass inline-block px-4 py-1 font-hand text-xl">
-              {phase === "closed" ? "tap your diary" : closureHint}
-            </span>
-          </div>
-        )}
+        </Above>
 
         <div
           className="absolute inset-0 grid place-items-center"
@@ -851,6 +854,21 @@ function Room({
                           <span className="mt-2 block font-hand text-[17px] text-ink/40">
                             stickers, photos, your name, washi…
                           </span>
+                        </span>
+                      </button>
+                    );
+                  if (i === 0)
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setDecorating({ page: 0, html: "" })}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="group absolute inset-0 cursor-pointer text-left"
+                        aria-label="Redecorate your front page"
+                      >
+                        <DecorView elements={decor.pages.front!.elements} />
+                        <span className="dd-glass absolute bottom-3 right-3 rounded-full px-3 py-0.5 font-hand text-base opacity-70 transition-opacity group-hover:opacity-100">
+                          ✿ redecorate
                         </span>
                       </button>
                     );
@@ -953,91 +971,93 @@ function Room({
             </motion.div>
           </div>
         </div>
-        {decorating && pages[decorating.page] && (
-          <Decorator
-            initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
-            owner={resolved.look.owner}
-            background={
-              <PaperPage page={pages[decorating.page]} side="right">
-                {decorating.page >= FIRST_WRITING_PAGE ? (
-                  <ReadOnlyColumn
-                    html={decorating.html}
-                    pageIndex={decorating.page}
-                  />
-                ) : null}
-              </PaperPage>
-            }
-            onSave={(els: DecorEl[]) =>
-              decor.save(pageKeyFor(decorating.page), els)
-            }
-            onClose={() => setDecorating(null)}
-          />
-        )}
-        <AnimatePresence>
-          {letters && <LettersPocket onClose={() => setLetters(false)} />}
-          {tearing && (
-            <TearOutDialog
-              date={tearing.date}
-              width={W}
-              height={H}
-              page={
-                <PaperPage page={pages[tearing.page]} side="right">
-                  <ReadOnlyColumn
-                    html={tearing.html}
-                    pageIndex={tearing.page}
-                  />
+        <Above>
+          {decorating && pages[decorating.page] && (
+            <Decorator
+              initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
+              owner={resolved.look.owner}
+              background={
+                <PaperPage page={pages[decorating.page]} side="right">
+                  {decorating.page >= FIRST_WRITING_PAGE ? (
+                    <ReadOnlyColumn
+                      html={decorating.html}
+                      pageIndex={decorating.page}
+                    />
+                  ) : null}
                 </PaperPage>
               }
-              onCancel={() => setTearing(null)}
-              onLetGo={async () => {
-                writingRef.current?.removeEntry(tearing.uid);
-                await sync.removeEntry(tearing.uid);
-                setTimeout(() => setTearing(null), 1400);
-              }}
+              onSave={(els: DecorEl[]) =>
+                decor.save(pageKeyFor(decorating.page), els)
+              }
+              onClose={() => setDecorating(null)}
             />
           )}
-          {support && (
-            <SupportCard
-              onClose={() => {
-                try {
-                  localStorage.setItem(
-                    "dd-support-dismissed",
-                    new Date().toDateString(),
-                  );
-                } catch {}
-                setSupport(false);
-              }}
+          <AnimatePresence>
+            {letters && <LettersPocket onClose={() => setLetters(false)} />}
+            {tearing && (
+              <TearOutDialog
+                date={tearing.date}
+                width={W}
+                height={H}
+                page={
+                  <PaperPage page={pages[tearing.page]} side="right">
+                    <ReadOnlyColumn
+                      html={tearing.html}
+                      pageIndex={tearing.page}
+                    />
+                  </PaperPage>
+                }
+                onCancel={() => setTearing(null)}
+                onLetGo={async () => {
+                  writingRef.current?.removeEntry(tearing.uid);
+                  await sync.removeEntry(tearing.uid);
+                  setTimeout(() => setTearing(null), 1400);
+                }}
+              />
+            )}
+            {support && (
+              <SupportCard
+                onClose={() => {
+                  try {
+                    localStorage.setItem(
+                      "dd-support-dismissed",
+                      new Date().toDateString(),
+                    );
+                  } catch {}
+                  setSupport(false);
+                }}
+              />
+            )}
+            {memory && phase === "open" && (
+              <OnThisDay
+                yearsAgo={memory.yearsAgo}
+                snippet={memory.snippet}
+                onRead={() => {
+                  jumpTo(memory.page);
+                  setMemory(null);
+                }}
+                onDismiss={() => {
+                  try {
+                    localStorage.setItem(
+                      "dd-otd-dismissed",
+                      new Date().toDateString(),
+                    );
+                  } catch {}
+                  setMemory(null);
+                }}
+              />
+            )}
+          </AnimatePresence>
+          {moodAt && (
+            <MoodPicker
+              x={moodAt.x}
+              y={moodAt.y}
+              current={moodAt.mood}
+              onPick={pickMood}
+              onClose={() => setMoodAt(null)}
             />
           )}
-          {memory && phase === "open" && (
-            <OnThisDay
-              yearsAgo={memory.yearsAgo}
-              snippet={memory.snippet}
-              onRead={() => {
-                jumpTo(memory.page);
-                setMemory(null);
-              }}
-              onDismiss={() => {
-                try {
-                  localStorage.setItem(
-                    "dd-otd-dismissed",
-                    new Date().toDateString(),
-                  );
-                } catch {}
-                setMemory(null);
-              }}
-            />
-          )}
-        </AnimatePresence>
-        {moodAt && (
-          <MoodPicker
-            x={moodAt.x}
-            y={moodAt.y}
-            current={moodAt.mood}
-            onPick={pickMood}
-            onClose={() => setMoodAt(null)}
-          />
-        )}
+        </Above>
       </DeskScene>
     </div>
   );

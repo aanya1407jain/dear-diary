@@ -23,13 +23,16 @@ export function FormatBubble({ editor }: { editor: Editor }) {
     const update = () => {
       const { from, to, empty } = editor.state.selection;
       if (empty || (!editor.isFocused && !box.current?.contains(document.activeElement))) return setPos(null);
+      // Nothing to format (e.g. a selected page break or date line): stay hidden.
+      if (!editor.state.doc.textBetween(from, to, " ").trim()) return setPos(null);
       try {
         const a = editor.view.coordsAtPos(from);
         const b = editor.view.coordsAtPos(to);
         const top = Math.min(a.top, b.top);
         // Selection spanning two pages: anchor on the start.
         const x = Math.abs(a.top - b.top) < 4 ? (a.left + b.right) / 2 : a.left + 40;
-        setPos({ x, y: top });
+        // Keep it below the top bar and on screen.
+        setPos({ x: Math.min(Math.max(x, 170), window.innerWidth - 170), y: Math.max(top, 150) });
       } catch {
         setPos(null);
       }
