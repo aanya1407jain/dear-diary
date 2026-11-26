@@ -1,4 +1,5 @@
 import type { FontKey } from "@/themes";
+import type { PhotoFrame } from "./photoShapes";
 
 /**
  * Everything you can put on a page. Coordinates are in the page's logical
@@ -7,10 +8,10 @@ import type { FontKey } from "@/themes";
  */
 type Placed = { id: string; x: number; y: number; rotation: number; scale: number };
 
-export type StickerEl = Placed & { type: "sticker"; src: string; w: number; h: number };
+export type StickerEl = Placed & { type: "sticker"; src: string; w: number; h: number; /** paper cutout: softer shadow */ flat?: boolean };
 export type WashiEl = Placed & { type: "washi"; src: string; w: number; h: number };
 export type TextEl = Placed & { type: "text"; text: string; font: FontKey | "display"; size: number; color: string };
-export type PhotoEl = Placed & { type: "photo"; assetId: string; w: number; h: number; caption?: string };
+export type PhotoEl = Placed & { type: "photo"; assetId: string; w: number; h: number; caption?: string; frame?: PhotoFrame };
 export type DoodleEl = { id: string; type: "doodle"; points: number[]; brush: Brush; color: string; width: number };
 export type FrameEl = { id: string; type: "frame"; src: string };
 

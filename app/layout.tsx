@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Dear Diary", template: "%s · Dear Diary" },
-  description: "A private diary for overthinkers. Nobody can read it. Not even us.",
+  description: "A private diary that feels like the real thing. Nobody can read it. Not even us.",
   // Diary screens should never end up in a search engine.
   robots: { index: false, follow: false },
   referrer: "no-referrer",

@@ -76,4 +76,33 @@ describe("paginate", () => {
     expect(performance.now() - t).toBeLessThan(20);
     expect(out.pageCount).toBeGreaterThan(100);
   });
+
+  it("a page break starts what follows on a fresh page", () => {
+    const brk: Block = { lines: 0, newPage: true };
+    const out = paginate([para(3), brk, para(2)], L);
+    expect(out.placements[2]).toEqual({ page: 1, line: 0, endPage: 1 });
+    expect(out.pageCount).toBe(2);
+  });
+
+  it("a page break at the top of a page doesn't add a blank page", () => {
+    const brk: Block = { lines: 0, newPage: true };
+    const out = paginate([para(16), brk, para(1)], L);
+    expect(out.placements[2].page).toBe(1);
+    expect(out.pageCount).toBe(2);
+  });
+
+  it("several page breaks leave blank pages in between", () => {
+    const brk: Block = { lines: 0, newPage: true };
+    const filler: Block = { lines: 1 };
+    // text, break, (empty line), break, text → text on page 0, blank page 1, text on page 2
+    const out = paginate([para(2), brk, filler, brk, para(1)], L);
+    expect(out.placements[4].page).toBe(2);
+  });
+
+  it("each new day on a new page", () => {
+    const day: Block = { lines: 2, keepTogether: true, keepWithNext: true, newPage: true };
+    const out = paginate([day, para(3), day, para(2)], L);
+    expect(out.placements[0].page).toBe(0);
+    expect(out.placements[2]).toEqual({ page: 1, line: 0, endPage: 1 });
+  });
 });

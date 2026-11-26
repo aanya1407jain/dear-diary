@@ -127,7 +127,6 @@ export const PaperPage = memo(function PaperPage({
         </p>
       )}
 
-      {page.kind === "front" && !children && <FrontPagePlaceholder />}
       {children}
 
       {/* page number in the outer bottom corner */}
@@ -141,14 +140,6 @@ export const PaperPage = memo(function PaperPage({
   );
 });
 
-function FrontPagePlaceholder() {
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
-      <p className="font-heading text-[22px] text-ink/70">this diary belongs to</p>
-      <div className="mt-6 h-px w-48 border-b-2 border-dashed border-ink-soft/40" />
-    </div>
-  );
-}
 
 /** The back of a sheet in single-page (phone) mode: plain paper. */
 export function PaperBack() {

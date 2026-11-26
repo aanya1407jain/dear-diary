@@ -9,7 +9,7 @@ import { gsap, prefersReducedMotion, ScrollTrigger } from "./motion";
 
 const S = (pack: string, name: string) => `/stickers/packs/${pack}/${name}.svg`;
 
-// ───────────────── for the overthinkers ─────────────────
+// ───────────────── for every kind of day ─────────────────
 
 export function Overthinkers() {
   return (
@@ -19,23 +19,23 @@ export function Overthinkers() {
       <Sticker src={S("moons", "sleepy-moon")} label="sleepy moon sticker" className="bottom-[10%] left-[10%] hidden sm:block" rotate={-6} size={96} />
       <Sticker src={S("cherries", "smiley-cherries")} label="cherries sticker" className="bottom-[6%] right-[12%]" rotate={14} size={82} />
       <div className="mx-auto max-w-4xl">
-        <p className="font-hand text-2xl text-accent">for the overthinkers</p>
+        <p className="font-hand text-2xl text-accent">for every kind of day</p>
         <RevealLines
           className="mt-4 font-display text-[clamp(1.9rem,8.5vw,5.6rem)] leading-[1.02]"
           lines={[
-            "you replay conversations",
-            <span key="b" className="italic">from three years ago.</span>,
-            "you type texts",
-            <span key="d" className="italic">you never send.</span>,
-            "you feel everything,",
+            "the good days",
+            <span key="b" className="italic">you want to remember,</span>,
+            "the messy ones",
+            <span key="d" className="italic">you need to let out,</span>,
+            "the plans, the crushes,",
             <span key="f">
-              <span className="italic">loudly</span>
-              <span className="ml-4 inline-block -rotate-3 font-hand text-[0.45em] text-accent">(yaar, same.)</span>
+              <span className="italic">the little wins</span>
+              <span className="ml-4 inline-block -rotate-3 font-hand text-[0.45em] text-accent">(yaar, all of it.)</span>
             </span>,
           ]}
         />
         <p className="mt-10 max-w-xl font-hand text-[26px] leading-9 text-ink/80">
-          This is a place to put it all down. A real-feeling diary, with paper that turns and ink that settles, that only you can ever open.
+          A real-feeling diary for all of it. Pick one you love, decorate the front page, and write on paper that turns and ink that settles. Only you can ever open it.
         </p>
       </div>
     </section>
@@ -63,7 +63,7 @@ export function ThreeAM() {
       <div data-lamp aria-hidden className="pointer-events-none absolute left-1/2 top-1/3 h-[90vmin] w-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: "radial-gradient(closest-side, rgba(255,180,100,.28), rgba(255,150,70,.08) 55%, transparent 75%)" }} />
       <div className="relative mx-auto grid max-w-5xl items-center gap-14 md:grid-cols-2">
         <div>
-          <p className="font-hand text-2xl text-room-glow">write at 3am</p>
+          <p className="font-hand text-2xl text-room-glow">and when it&apos;s late…</p>
           <p className="mt-2 font-display text-[clamp(5rem,16vw,10rem)] leading-none tabular-nums" aria-label={`the clock says ${time}`}>
             {time}
             <span className="ml-2 align-top font-hand text-3xl text-paper/50">am</span>
@@ -198,8 +198,8 @@ export function Themes() {
     <section ref={ref} className="relative overflow-hidden bg-paper py-24 text-ink md:flex md:min-h-dvh md:flex-col md:justify-center" style={{ backgroundImage: "var(--grain)" }}>
       <div className="px-6 md:px-16">
         <p className="font-hand text-2xl text-accent">make it yours</p>
-        <h2 className="mt-1 font-display text-[clamp(2.4rem,6vw,4.4rem)] italic leading-none">six moods. one is yours.</h2>
-        <p className="mt-3 max-w-lg font-hand text-xl text-ink/70">every theme changes the cover, the paper, the desk, the ink and the stickers. then you change everything else.</p>
+        <h2 className="mt-1 font-display text-[clamp(2.4rem,6vw,4.4rem)] italic leading-none">pick a diary you love.</h2>
+        <p className="mt-3 max-w-lg font-hand text-xl text-ink/70">coquette lace, gingham, cherries, starry night, leather, denim and more. then decorate the front page with your own photos, stickers and washi.</p>
       </div>
       <div ref={track} className="mt-12 flex snap-x snap-mandatory gap-8 overflow-x-auto px-6 pb-6 md:w-max md:overflow-visible md:px-16">
         {ids.map((id, i) => {

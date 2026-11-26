@@ -17,6 +17,11 @@ export type Block = {
   keepTogether?: boolean;
   /** Don't leave this alone at the bottom of a page (date lines, headings). */
   keepWithNext?: boolean;
+  /**
+   * Always start on a fresh page ("new page" breaks, and each new day when
+   * that setting is on). Has no effect if we're already at the top of a page.
+   */
+  newPage?: boolean;
 };
 
 export type Placement = {
@@ -38,7 +43,17 @@ export function paginate(blocks: Block[], linesPerPage: number): Layout {
 
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
-    const h = Math.max(1, Math.floor(b.lines));
+    // A page break is 0 lines tall: it only moves what follows.
+    const h = b.lines <= 0 ? 0 : Math.max(1, Math.floor(b.lines));
+
+    if (b.newPage && line > 0) {
+      page++;
+      line = 0;
+    }
+    if (h === 0) {
+      placements.push({ page, line, endPage: page });
+      continue;
+    }
     const free = linesPerPage - line;
 
     // Unbreakable block that doesn't fit: start it on a fresh page

@@ -23,13 +23,15 @@ import {
   type PaperTint,
 } from "@/lib/diaries/look";
 import { useDiaries, useDiaryActions } from "@/lib/diaries/useDiaries";
-import { fontVar, themes, type FontKey, type ThemeId } from "@/themes";
+import { fontVar, themes, type FontKey } from "@/themes";
 import { Book3D } from "./Book3D";
+import { CoverFront } from "@/components/book/covers";
+import { DESIGNS } from "@/lib/diaries/designs";
 
 const STEPS = ["vibe", "cover", "size", "paper", "ink", "ribbon"] as const;
 type Step = (typeof STEPS)[number];
 const STEP_LABEL: Record<Step, string> = {
-  vibe: "vibe",
+  vibe: "design",
   cover: "cover",
   size: "size",
   paper: "paper",
@@ -55,6 +57,7 @@ export function CreateWizard() {
 
   const [look, setLook] = useState<DiaryLook>(() => lookFromTheme("vintage-leather"));
   const [step, setStep] = useState<Step>("vibe");
+  const [designId, setDesignId] = useState<string>("vintage");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadedEdit, setLoadedEdit] = useState(false);
@@ -142,30 +145,33 @@ export function CreateWizard() {
           <AnimatePresence mode="wait">
             <motion.div key={step} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.18 }}>
               {step === "vibe" && (
-                <Group title="Pick a vibe" note="you can change every detail after">
-                  <div className="grid grid-cols-2 gap-3">
-                    {(Object.keys(themes) as ThemeId[]).map((id) => {
-                      const t = themes[id];
-                      const on = look.theme === id;
+                <Group title="Pick your diary" note="tap one you love. you can change every little detail after, or just start decorating.">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {DESIGNS.map((dsg) => {
+                      const r = resolveLook({ ...dsg.look, title: look.title });
+                      const on = designId === dsg.id;
                       return (
                         <button
-                          key={id}
-                          onClick={() => setLook((l) => lookFromTheme(id, { title: l.title, owner: l.owner, size: l.size }))}
+                          key={dsg.id}
+                          onClick={() => {
+                            setDesignId(dsg.id);
+                            setLook((l) => ({ ...dsg.look, title: l.title, owner: l.owner, size: l.size }));
+                          }}
                           aria-pressed={on}
-                          className={`rounded-xl p-2 text-left transition ${on ? "ring-2 ring-accent" : "ring-1 ring-ink/10 hover:ring-ink/30"}`}
+                          className={`rounded-xl p-2 text-left transition ${on ? "bg-accent/10 ring-2 ring-accent" : "ring-1 ring-ink/10 hover:ring-ink/30"}`}
                         >
-                          <div className="flex h-14 overflow-hidden rounded-lg">
-                            <span className="flex-1" style={{ background: t.colors.cover }} />
-                            <span className="w-8" style={{ background: t.colors.paper }} />
-                            <span className="w-3" style={{ background: t.ribbon }} />
-                            <span className="w-6" style={{ background: t.colors.room }} />
+                          <div className="mx-auto overflow-hidden rounded-md" style={{ width: 440 * 0.24, height: 624 * 0.24, ...r.vars }}>
+                            <div style={{ width: 440, height: 624, transform: "scale(.24)", transformOrigin: "0 0", position: "relative" }}>
+                              <CoverFront title={look.title || "Dear Diary"} style={dsg.look.cover} foil={dsg.look.foil} />
+                            </div>
                           </div>
-                          <p className="mt-1.5 font-hand text-xl leading-6 text-ink">{t.name}</p>
-                          <p className="font-hand text-sm leading-4 text-ink-soft">{t.tagline}</p>
+                          <p className="mt-1.5 font-hand text-lg leading-5 text-ink">{dsg.name}</p>
+                          <p className="font-hand text-sm leading-4 text-ink-soft">{dsg.note}</p>
                         </button>
                       );
                     })}
                   </div>
+                  <p className="pt-2 font-hand text-base text-ink-soft">have a diary you love in real life? send us a photo and we&apos;ll add it here ✿</p>
                 </Group>
               )}
 
@@ -229,6 +235,15 @@ export function CreateWizard() {
                   </div>
                   <Label>edges</Label>
                   <Chips<Edge> value={look.edge} options={["plain", "deckled", "gilded"]} label={(e) => e} onChange={(v) => set("edge", v)} />
+                  <label className="flex items-center gap-2 pt-2 font-hand text-lg text-ink">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--accent)]"
+                      checked={look.newDayNewPage !== false}
+                      onChange={(e) => set("newDayNewPage", e.target.checked)}
+                    />
+                    start each new day on a fresh page
+                  </label>
                   <PaperSample resolved={resolved} />
                 </Group>
               )}
@@ -296,6 +311,11 @@ export function CreateWizard() {
             >
               ← back
             </button>
+            {idx < STEPS.length - 1 && !editing && (
+              <button onClick={finish} disabled={saving} className="font-hand text-lg text-ink-soft underline decoration-wavy underline-offset-4 hover:text-ink disabled:opacity-50">
+                {saving ? "binding it…" : "done, let me decorate ✿"}
+              </button>
+            )}
             {idx < STEPS.length - 1 ? (
               <button onClick={() => setStep(STEPS[idx + 1])} className="rounded-[14px_18px_12px_20px] bg-accent px-5 py-2 font-hand text-2xl text-accent-ink shadow-[0_4px_0_rgba(0,0,0,0.25)]">
                 next →

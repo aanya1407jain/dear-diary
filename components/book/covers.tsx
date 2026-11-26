@@ -19,6 +19,28 @@ const DOTS = "radial-gradient(circle, rgba(255,255,255,.75) 2.2px, transparent 2
 const WEAVE =
   "repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 1px, transparent 1px 3px)";
 
+
+const CHERRY = svg(
+  `<g transform='translate(10 8)'><path d='M8 4 q6 6 4 14 M8 4 q-6 8 -10 12' stroke='#4f7a3a' stroke-width='1.6' fill='none'/><path d='M8 4 q4 -3 9 -1 q-4 3 -9 1z' fill='#6f9a5a'/><circle cx='12' cy='20' r='5' fill='#d9435a'/><circle cx='-2' cy='18' r='5' fill='#c8324a'/><circle cx='10.5' cy='18.5' r='1.4' fill='#fff' opacity='.7'/><circle cx='-3.5' cy='16.5' r='1.4' fill='#fff' opacity='.7'/></g><g transform='translate(42 40) rotate(20)'><circle cx='0' cy='6' r='4.5' fill='#d9435a'/><circle cx='9' cy='7' r='4.5' fill='#c8324a'/><path d='M0 2 q2 -8 6 -9 M9 3 q-1 -8 -3 -10' stroke='#4f7a3a' stroke-width='1.4' fill='none'/></g>`,
+  60,
+  60,
+);
+
+const STARS = svg(
+  `<path d='M10 4 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z' fill='#f7e2a6'/><circle cx='40' cy='12' r='1.2' fill='#fff'/><circle cx='28' cy='44' r='1.6' fill='#f7e2a6'/><circle cx='52' cy='34' r='1' fill='#fff'/><path d='M46 50 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1z' fill='#fff' opacity='.85'/><circle cx='8' cy='38' r='.9' fill='#fff'/>`,
+  60,
+  60,
+);
+
+const GINGHAM =
+  "repeating-linear-gradient(0deg, rgba(255,255,255,.55) 0 14px, transparent 14px 28px), repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 14px, transparent 14px 28px)";
+const CHECKER = "conic-gradient(rgba(255,255,255,.7) 25%, transparent 0 50%, rgba(255,255,255,.7) 0 75%, transparent 0)";
+const CORDUROY = "repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 3px, rgba(0,0,0,.12) 3px 6px)";
+const DENIM =
+  "repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.12) 0 1px, transparent 1px 3px)";
+const MARBLE =
+  "radial-gradient(120% 40% at 20% 30%, rgba(255,255,255,.7), transparent 60%), linear-gradient(115deg, transparent 30%, rgba(150,110,120,.35) 31%, transparent 33%, transparent 55%, rgba(200,170,175,.45) 56%, transparent 58%), linear-gradient(160deg, transparent 60%, rgba(150,110,120,.3) 61%, transparent 62.5%), radial-gradient(90% 60% at 80% 80%, rgba(255,255,255,.55), transparent 60%)";
+
 const SPARKLE = svg(
   `<path d='M12 2 L14 10 L22 12 L14 14 L12 22 L10 14 L2 12 L10 10 Z' fill='#fff' opacity='.9'/><circle cx='44' cy='40' r='1.8' fill='#fff'/><path d='M40 18 l1 4 l4 1 l-4 1 l-1 4 l-1 -4 l-4 -1 l4 -1 z' fill='#fff' opacity='.7'/>`,
 );
@@ -206,6 +228,88 @@ export function CoverFront({ title, owner, style = "leather", foil = "gold" }: {
         <Shell style={{ backgroundImage: `${WEAVE}, var(--grain)` }}>
           <div className="absolute inset-x-0 top-[40%]">
             <Title title={title} owner={owner} foil="emboss" font="display" size={titleSize * 0.85} />
+          </div>
+        </Shell>
+      );
+    case "gingham":
+      return (
+        <Shell style={{ backgroundImage: `${GINGHAM}, var(--grain)`, backgroundSize: "28px 28px, auto" }}>
+          <div className="absolute left-1/2 top-[34%] w-[64%] -translate-x-1/2 rounded-[10px] bg-[#fffaf3] px-4 py-5 shadow-[0_3px_8px_rgba(0,0,0,.2)]" style={{ outline: "2px dashed color-mix(in oklab, var(--cover) 70%, black)", outlineOffset: -7 }}>
+            <Title title={title} owner={owner} foil="emboss" font="hand" size={titleSize * 0.78} />
+          </div>
+        </Shell>
+      );
+    case "checker":
+      return (
+        <Shell style={{ backgroundImage: `${CHECKER}, var(--grain)`, backgroundSize: "56px 56px, auto" }}>
+          <div className="absolute inset-x-0 top-[38%]">
+            <Title title={title} owner={owner} foil="silver" font="hand" size={titleSize * 1.05} sticker />
+          </div>
+        </Shell>
+      );
+    case "cherry":
+      return (
+        <Shell style={{ backgroundImage: `${CHERRY}, var(--grain)`, backgroundSize: "60px 60px, auto" }}>
+          <div className="absolute left-1/2 top-[34%] w-[62%] -translate-x-1/2 rounded-full bg-[#fffaf3] px-4 py-6 shadow-[0_3px_8px_rgba(0,0,0,.2)]">
+            <Title title={title} owner={owner} foil="emboss" font="hand" size={titleSize * 0.78} />
+          </div>
+        </Shell>
+      );
+    case "starry":
+      return (
+        <Shell style={{ backgroundImage: `${STARS}, radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.12), transparent 60%), var(--grain)`, backgroundSize: "60px 60px, auto, auto" }}>
+          <svg className="absolute right-[14%] top-[10%]" width="70" height="70" viewBox="0 0 70 70" aria-hidden>
+            <path d="M45 8 A28 28 0 1 0 62 46 A22 22 0 1 1 45 8 Z" fill="#f7e2a6" />
+          </svg>
+          <div className="absolute inset-x-0 top-[40%]">
+            <Title title={title} owner={owner} foil={foil === "emboss" ? "silver" : foil} size={titleSize} />
+          </div>
+        </Shell>
+      );
+    case "marble":
+      return (
+        <Shell style={{ backgroundImage: `${MARBLE}, var(--grain)` }}>
+          <div className="absolute rounded-r-[10px]" style={{ inset: 22, border: "1.5px solid rgba(201,154,75,.8)" }} />
+          <div className="absolute inset-x-0 top-[38%]">
+            <Title title={title} owner={owner} foil={foil === "emboss" ? "gold" : foil} size={titleSize} />
+          </div>
+        </Shell>
+      );
+    case "corduroy":
+      return (
+        <Shell style={{ backgroundImage: `${CORDUROY}, var(--grain)` }}>
+          <div className="absolute left-1/2 top-[36%] -translate-x-1/2 rounded-md px-5 py-3" style={{ background: "color-mix(in oklab, var(--cover) 70%, black)", boxShadow: "inset 0 0 0 2px rgba(255,255,255,.15)" }}>
+            <Title title={title} owner={owner} foil={foil === "emboss" ? "gold" : foil} font="heading" size={titleSize * 0.6} />
+          </div>
+        </Shell>
+      );
+    case "denim":
+      return (
+        <Shell style={{ backgroundImage: `${DENIM}, var(--grain)` }}>
+          <div className="absolute rounded-r-[10px]" style={{ inset: 14, border: "2px dashed #e7b85a" }} />
+          <div className="absolute left-1/2 top-[34%] w-[58%] -translate-x-1/2 rotate-[-3deg] rounded-[8px] bg-[#c9a77a] px-4 py-5 shadow-[0_3px_6px_rgba(0,0,0,.3)]" style={{ outline: "2px dashed #7a5a34", outlineOffset: -6 }}>
+            <Title title={title} owner={owner} foil="emboss" font="heading" size={titleSize * 0.56} />
+          </div>
+        </Shell>
+      );
+    case "coquette":
+      return (
+        <Shell style={{ backgroundImage: "radial-gradient(circle at 50% 50%, rgba(255,255,255,.35) 1.2px, transparent 1.6px), var(--grain)", backgroundSize: "14px 14px, auto" }}>
+          {/* lace edge */}
+          <div className="absolute inset-y-0 right-0 w-[26px]" style={{ backgroundImage: "radial-gradient(circle at 0 50%, transparent 7px, #fff 7.5px, #fff 9px, transparent 9.5px)", backgroundSize: "26px 20px", opacity: 0.9 }} />
+          <svg className="absolute left-1/2 top-[12%] -translate-x-1/2" width="120" height="70" viewBox="0 0 120 70" aria-hidden>
+            <path d="M60 34 C38 6 10 10 14 30 C18 46 42 44 60 34 Z" fill="#fff" stroke="#f4c6d2" strokeWidth="3" />
+            <path d="M60 34 C82 6 110 10 106 30 C102 46 78 44 60 34 Z" fill="#fff" stroke="#f4c6d2" strokeWidth="3" />
+            <path d="M56 38 L40 68 M64 38 L80 68" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
+            <circle cx="60" cy="34" r="8" fill="#fff" stroke="#f4c6d2" strokeWidth="3" />
+          </svg>
+          <div className="absolute inset-x-6 top-[66%] flex justify-center gap-1.5" aria-hidden>
+            {Array.from({ length: 11 }).map((_, i) => (
+              <span key={i} className="h-3 w-3 rounded-full" style={{ background: "radial-gradient(circle at 35% 30%, #fff, #efe6e0 60%, #d6c8c0)" }} />
+            ))}
+          </div>
+          <div className="absolute inset-x-0 top-[40%]">
+            <Title title={title} owner={owner} foil={foil} font="hand" size={titleSize * 1.05} sticker />
           </div>
         </Shell>
       );

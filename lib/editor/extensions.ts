@@ -162,3 +162,25 @@ export const InkSettle = Extension.create({
     ];
   },
 });
+
+/**
+ * "Start a new page": everything after it begins on the next page, like
+ * turning to a fresh sheet even if this one isn't full. Ctrl/Cmd+Enter.
+ */
+export const PageBreak = Node.create({
+  name: "pageBreak",
+  group: "block",
+  atom: true,
+  selectable: true,
+  parseHTML() {
+    return [{ tag: "div[data-page-break]" }];
+  },
+  renderHTML() {
+    return ["div", { "data-page-break": "", class: "page-break", contenteditable: "false", "aria-label": "new page" }];
+  },
+  addKeyboardShortcuts() {
+    return {
+      "Mod-Enter": () => this.editor.commands.insertContent([{ type: "pageBreak" }, { type: "paragraph" }]),
+    };
+  },
+});

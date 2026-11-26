@@ -161,7 +161,7 @@ export function DeskRoom() {
     return (
       <DeskScene>
         <div className="grid h-full place-items-center">
-          <p className="font-hand text-2xl text-paper/50">
+          <p className="dd-glass px-4 py-1 font-hand text-2xl">
             finding your diary…
           </p>
         </div>
@@ -392,10 +392,15 @@ function Room({
       openedAtEnd.current = false;
       return;
     }
-    if (openedAtEnd.current || !sync.initial || !marks.loaded) return;
+    if (openedAtEnd.current || !sync.initial || !marks.loaded || !decor.loaded) return;
     const t = setTimeout(() => {
       openedAtEnd.current = true;
       // Open at the ribbon if there is one, otherwise where you last wrote.
+      // A brand-new diary (nothing written, front page not decorated yet) opens at the front page.
+      if (!sync.initial?.length && !decor.pages.front?.elements.length) {
+        setPageIdx(0);
+        return;
+      }
       const ribbon = night ? null : marks.bookmarks.ribbon;
       if (ribbon !== null) {
         setPageIdx(ribbon);
@@ -408,6 +413,8 @@ function Room({
   }, [
     phase,
     sync.initial,
+    decor.loaded,
+    decor.pages.front?.elements.length,
     night,
     writingPages,
     single,
@@ -587,40 +594,88 @@ function Room({
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="dd-chrome absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-3 font-hand text-lg text-paper/70 sm:px-6 sm:text-xl"
+              aria-label="Diary"
+              className="dd-chrome absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-2 py-2 font-hand text-lg sm:px-5 sm:py-3 sm:text-xl"
             >
-              <button onClick={close} className="rounded px-2 hover:text-paper">
-                ← close
-              </button>
-              <div className="flex items-center gap-1 sm:gap-4">
+              <div className="dd-glass flex items-center">
+                <button
+                  onClick={close}
+                  className="dd-glass-btn"
+                  aria-label="Close the diary"
+                >
+                  ←<span className="hidden sm:inline"> close</span>
+                </button>
+              </div>
+              <div className="dd-glass flex items-center">
+                <button
+                  onClick={() => bookRef.current?.prev()}
+                  aria-label="Previous page"
+                  className="dd-glass-btn"
+                >
+                  ‹
+                </button>
                 <span
-                  className="hidden min-w-36 text-right text-base text-paper/50 sm:inline"
+                  className="hidden min-w-32 text-center text-base opacity-75 md:inline"
                   aria-live="polite"
                 >
                   {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
                 </span>
                 <button
-                  onClick={() => bookRef.current?.prev()}
-                  aria-label="Previous page"
-                  className="px-2 hover:text-paper"
-                >
-                  ‹
-                </button>
-                <button
                   onClick={() => bookRef.current?.next()}
                   aria-label="Next page"
-                  className="px-2 hover:text-paper"
+                  className="dd-glass-btn"
                 >
                   ›
                 </button>
               </div>
-              <div className="flex items-center gap-3 sm:gap-4">
+              <div className="dd-glass flex items-center">
+                <button
+                  onClick={() => {
+                    setMoods(
+                      Object.fromEntries(
+                        (writingRef.current?.entries() ?? [])
+                          .filter((e) => e.mood)
+                          .map((e) => [e.date, moodEmoji(e.mood)]),
+                      ),
+                    );
+                    setFinding((f) => !f);
+                  }}
+                  className="dd-glass-btn"
+                  aria-label="Find a page: calendar, search, tabs"
+                  title="find"
+                >
+                  🔖<span className="hidden lg:inline"> find</span>
+                </button>
+                <button
+                  onClick={() =>
+                    setDecorating({
+                      page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
+                      html: writingRef.current?.html() ?? "",
+                    })
+                  }
+                  className="dd-glass-btn"
+                  aria-label="Decorate this page"
+                  title="decorate"
+                >
+                  ✿<span className="hidden lg:inline"> decorate</span>
+                </button>
+                {currentPage >= FIRST_WRITING_PAGE && (
+                  <button
+                    onClick={() => writingRef.current?.newPage()}
+                    className="dd-glass-btn"
+                    aria-label="Start a new page (Ctrl or Cmd + Enter)"
+                    title="new page (Ctrl/⌘ + Enter)"
+                  >
+                    📄<span className="hidden lg:inline"> new page</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setLetters(true)}
-                  className="hover:text-paper"
+                  className="dd-glass-btn"
                   aria-label="Unsent letters"
+                  title="letters"
                 >
-                  ✉<span className="hidden sm:inline"> letters</span>
+                  ✉<span className="hidden lg:inline"> letters</span>
                 </button>
                 {currentPage >= FIRST_WRITING_PAGE && (
                   <button
@@ -636,54 +691,36 @@ function Room({
                           html: writingRef.current?.html() ?? "",
                         });
                     }}
-                    className="hover:text-paper"
+                    className="dd-glass-btn"
                     aria-label="Tear out or burn this day"
+                    title="let go"
                   >
-                    🔥<span className="hidden sm:inline"> let go</span>
+                    🔥<span className="hidden lg:inline"> let go</span>
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    setMoods(
-                      Object.fromEntries(
-                        (writingRef.current?.entries() ?? [])
-                          .filter((e) => e.mood)
-                          .map((e) => [e.date, moodEmoji(e.mood)]),
-                      ),
-                    );
-                    setFinding((f) => !f);
-                  }}
-                  className="hover:text-paper"
-                  aria-label="Find a page: calendar, search, tabs"
-                >
-                  🔖<span className="hidden sm:inline"> find</span>
-                </button>
-                <button
-                  onClick={() =>
-                    setDecorating({
-                      page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
-                      html: writingRef.current?.html() ?? "",
-                    })
-                  }
-                  className="hover:text-paper"
-                  aria-label="Decorate this page"
-                >
-                  ✿<span className="hidden sm:inline"> decorate</span>
-                </button>
                 <Link
                   href={`/create?edit=${diary.id}`}
-                  className="hidden hover:text-paper sm:inline"
+                  className="dd-glass-btn"
+                  aria-label="Customise this diary"
+                  title="customise"
                 >
-                  customise
+                  🎨<span className="hidden lg:inline"> customise</span>
                 </Link>
-                <Link href="/settings" className="hover:text-paper">
-                  settings
+                <Link
+                  href="/settings"
+                  className="dd-glass-btn"
+                  aria-label="Settings"
+                  title="settings"
+                >
+                  ⚙<span className="hidden lg:inline"> settings</span>
                 </Link>
                 <button
                   onClick={() => vault.lock()}
-                  className="hover:text-paper"
+                  className="dd-glass-btn"
+                  aria-label="Lock the diary"
+                  title="lock"
                 >
-                  lock
+                  🔒<span className="hidden lg:inline"> lock</span>
                 </button>
               </div>
             </motion.nav>
@@ -693,7 +730,7 @@ function Room({
         {phase === "closed" && (
           <button
             onClick={() => setShelf(true)}
-            className="absolute right-4 top-4 z-40 rounded-full px-3 py-1 font-hand text-xl text-paper/70 hover:text-paper"
+            className="dd-glass dd-glass-btn absolute right-3 top-3 z-40 font-hand text-xl sm:right-5 sm:top-4"
             aria-label="Open your bookshelf"
           >
             📚 bookshelf
@@ -739,10 +776,12 @@ function Room({
         </AnimatePresence>
         {(phase === "closed" || phase === "lifted") && (
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70"
+            className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center"
             aria-live="polite"
           >
-            {phase === "closed" ? "tap your diary" : closureHint}
+            <span className="dd-glass inline-block px-4 py-1 font-hand text-xl">
+              {phase === "closed" ? "tap your diary" : closureHint}
+            </span>
           </div>
         )}
 
@@ -793,6 +832,28 @@ function Room({
                 disabled={phase !== "open" || decorating !== null}
                 hideLeft={phase !== "open"}
                 pageContent={(i) => {
+                  if (i === 0 && !decor.pages.front?.elements.length)
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setDecorating({ page: 0, html: "" })}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="dd-invite absolute inset-0 grid place-items-center text-center"
+                        aria-label="Decorate your front page"
+                      >
+                        <span className="px-10">
+                          <span className="block font-heading text-[22px] text-ink/45">
+                            this page is all yours
+                          </span>
+                          <span className="mt-3 block font-hand text-[22px] text-accent">
+                            ✿ tap to decorate ✿
+                          </span>
+                          <span className="mt-2 block font-hand text-[17px] text-ink/40">
+                            stickers, photos, your name, washi…
+                          </span>
+                        </span>
+                      </button>
+                    );
                   if (i === 1)
                     return (
                       <ContentsView
@@ -830,6 +891,8 @@ function Room({
                         hidden={turning || !showsWriting}
                         onChange={sync.save}
                         onCaretPage={onCaretPage}
+                        newDayNewPage={resolved.look.newDayNewPage !== false}
+                        writingPages={writingPages}
                         onLayout={(l) => {
                           setWritingPages(l.writingPages);
                           setLayout(l);

@@ -7,8 +7,8 @@ import { Hero } from "./Hero";
 import { ScrollTrigger, useSmoothScroll } from "./motion";
 import { Faq, Letters, Overthinkers, Privacy, ThreeAM, Themes } from "./Sections";
 
-const PHRASES_A = ["it's 3am and I can't sleep", "dear diary…", "nobody will read this", "why did I say that", "okay but what if", "note to self: breathe"];
-const PHRASES_B = ["things I'll never text him", "today was a lot", "soft day", "main character energy (sometimes)", "I'm proud of me", "mood: overthinking"];
+const PHRASES_A = ["dear diary…", "today was a good day", "note to self", "nobody will read this", "things I'm grateful for", "it's 3am and I can't sleep"];
+const PHRASES_B = ["plans, dreams & rants", "soft day", "little wins", "main character energy (sometimes)", "I'm proud of me", "things I'll never text him"];
 
 /** The public landing page. */
 export function Landing() {
@@ -59,9 +59,9 @@ export function Landing() {
           <Sticker src="/stickers/packs/bows/classic-bow.svg" label="bow sticker" className="bottom-[12%] right-[10%]" rotate={12} size={84} />
           <RevealLines
             className="mx-auto max-w-3xl font-display text-[clamp(2.6rem,8vw,6rem)] italic leading-[0.98]"
-            lines={["your thoughts deserve", "a safe place to land."]}
+            lines={["your thoughts deserve", "a beautiful place to live."]}
           />
-          <p className="mx-auto mt-6 max-w-md font-hand text-2xl text-paper/75">free to start. takes a minute. nobody will ever read it but you.</p>
+          <p className="mx-auto mt-6 max-w-md font-hand text-2xl text-paper/75">free to start. takes a minute. pick a diary you love, decorate it, and it&apos;s yours.</p>
           <Link
             href="/signup"
             className="mt-10 inline-block rotate-[-1.5deg] rounded-[16px_22px_14px_24px] bg-accent px-9 py-3 font-hand text-4xl text-accent-ink shadow-[0_6px_0_rgba(0,0,0,.35)] transition hover:-translate-y-1"
@@ -72,7 +72,7 @@ export function Landing() {
       </main>
 
       <footer className="border-t border-paper/10 px-6 py-10 text-center font-hand text-lg text-paper/50">
-        <p>made softly, for overthinkers. 🤍</p>
+        <p>made softly, for everyone who keeps a diary. 🤍</p>
         <p className="mt-2 flex justify-center gap-5">
           <Link href="/privacy" className="hover:text-paper">
             how we keep it private

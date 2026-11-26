@@ -17,6 +17,7 @@ export function useDecorations(diaryId: Id<"diaries">) {
   const rows = useQuery(api.decorations.listByDiary, vault.status === "unlocked" ? { diaryId } : "skip");
   const saveMut = useMutation(api.decorations.save);
   const [pages, setPages] = useState<Record<string, PageDecor>>({});
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!rows) return;
@@ -30,7 +31,10 @@ export function useDecorations(diaryId: Id<"diaries">) {
           /* skip unreadable */
         }
       }
-      if (!cancelled) setPages(out);
+      if (!cancelled) {
+        setPages(out);
+        setLoaded(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -48,5 +52,5 @@ export function useDecorations(diaryId: Id<"diaries">) {
     [pages, vault, saveMut, diaryId],
   );
 
-  return { pages, save };
+  return { pages, save, loaded };
 }

@@ -3,7 +3,23 @@ import { fontVar, themes, themeVars, type FontKey, type ThemeId } from "@/themes
 import type { DeskScene } from "@/themes/types";
 import { geometryVars, makeGeometry, type DiarySize, type Geometry } from "@/lib/book/geometry";
 
-export type CoverStyle = "leather" | "kawaii" | "floral" | "academia" | "y2k" | "kraft" | "velvet" | "linen";
+export type CoverStyle =
+  | "leather"
+  | "kawaii"
+  | "floral"
+  | "academia"
+  | "y2k"
+  | "kraft"
+  | "velvet"
+  | "linen"
+  | "gingham"
+  | "checker"
+  | "cherry"
+  | "starry"
+  | "marble"
+  | "corduroy"
+  | "denim"
+  | "coquette";
 export type PaperKind = "ruled" | "dotted" | "grid" | "blank";
 export type PaperTint = "theme" | "cream" | "aged" | "white" | "pink" | "lilac" | "mint" | "sky";
 export type Edge = "plain" | "deckled" | "gilded";
@@ -27,6 +43,8 @@ export type DiaryLook = {
   font: FontKey;
   ribbon: string;
   closure: Closure;
+  /** Each new day starts on a fresh page (default on). */
+  newDayNewPage?: boolean;
 };
 
 export const COVER_LABEL: Record<CoverStyle, string> = {
@@ -38,6 +56,14 @@ export const COVER_LABEL: Record<CoverStyle, string> = {
   kraft: "Kraft scrapbook",
   velvet: "Velvet & gold foil",
   linen: "Plain linen",
+  gingham: "Gingham",
+  checker: "Checkerboard",
+  cherry: "Cherry print",
+  starry: "Starry night",
+  marble: "Rose marble",
+  corduroy: "Corduroy",
+  denim: "Denim & patch",
+  coquette: "Coquette lace",
 };
 
 export const THEME_COVER: Record<ThemeId, CoverStyle> = {

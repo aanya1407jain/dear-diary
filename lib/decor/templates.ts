@@ -1,12 +1,14 @@
-import { FRAMES, WASHI } from "@/lib/stickers/manifest";
+import { CUTOUTS, FRAMES, STICKER_PACKS, WASHI } from "@/lib/stickers/manifest";
 import { newId, type DecorEl } from "./types";
 
+const stickerSize = (pack: string, name: string) =>
+  STICKER_PACKS.find((p) => p.id === pack)?.stickers.find((s) => s.id === `${pack}/${name}`) ?? { w: 120, h: 120 };
 const st = (pack: string, name: string, x: number, y: number, rotation = 0, scale = 0.7): DecorEl => ({
   id: newId(),
   type: "sticker",
   src: `/stickers/packs/${pack}/${name}.svg`,
-  w: pack === "ribbons" && name === "banner-ribbon" ? 120 : 120,
-  h: pack === "ribbons" && name === "banner-ribbon" ? 80 : 120,
+  w: stickerSize(pack, name).w,
+  h: stickerSize(pack, name).h,
   x,
   y,
   rotation,
@@ -35,6 +37,10 @@ const text = (t: string, x: number, y: number, size: number, font: "casual" | "c
   rotation,
   scale: 1,
 });
+const cut = (name: string, x: number, y: number, rotation = 0, scale = 0.8): DecorEl => {
+  const c = CUTOUTS.find((k) => k.id === name) ?? CUTOUTS[0];
+  return { id: newId(), type: "sticker", flat: true, src: c.src, w: c.w, h: c.h, x, y, rotation, scale };
+};
 const frame = (name: string): DecorEl => ({ id: newId(), type: "frame", src: FRAMES.find((f) => f.id === name)?.src ?? FRAMES[0].src });
 
 export type Template = { id: string; name: string; make: (W: number, H: number, owner?: string) => DecorEl[] };
@@ -91,6 +97,119 @@ export const TEMPLATES: Template[] = [
       st("ribbons", "banner-ribbon", W * 0.5, H * 0.56, -4, 1),
       st("cats", "sleepy-cat", W * 0.24, H * 0.78, -6, 0.7),
       st("cherries", "cherry-with-bow", W * 0.78, H * 0.8, 10, 0.6),
+    ],
+  },
+  {
+    id: "coquette",
+    name: "coquette",
+    make: (W, H, owner) => [
+      frame("lace-edge"),
+      st("coquette", "satin-bow-pearls", W / 2, H * 0.17, 0, 0.8),
+      cut("lace-doily", W / 2, H * 0.44, 0, 1.15),
+      text("this diary belongs to", W / 2, H * 0.41, 22, "cursive", "#b4486e"),
+      text(owner ?? "me ♡", W / 2, H * 0.48, 32, "cursive", "#8a3a5c"),
+      st("coquette", "pearl-strand", W * 0.5, H * 0.66, -4, 0.8),
+      st("coquette", "ballet-slipper", W * 0.24, H * 0.8, -12, 0.6),
+      st("coquette", "perfume-bottle", W * 0.76, H * 0.8, 10, 0.6),
+    ],
+  },
+  {
+    id: "cafe",
+    name: "café date",
+    make: (W, H, owner) => [
+      frame("gingham-border"),
+      washi("strawberry-print", W * 0.5, 60, -3, 170),
+      cut("ticket-stub", W / 2, H * 0.36, -3, 0.95),
+      text(owner ? `${owner}'s diary` : "my diary", W / 2, H * 0.36, 26, "marker", "#b8324a", -3),
+      st("sweets", "iced-coffee", W * 0.24, H * 0.62, -8, 0.7),
+      st("sweets", "strawberry", W * 0.76, H * 0.6, 12, 0.6),
+      st("sweets", "macarons", W * 0.5, H * 0.74, 0, 0.65),
+      cut("receipt-strip", W * 0.82, H * 0.86, 8, 0.4),
+      text("today's special: me", W * 0.38, H * 0.88, 18, "casual", "#8a5a3c", -2),
+    ],
+  },
+  {
+    id: "celestial",
+    name: "celestial",
+    make: (W, H, owner) => [
+      frame("stars-and-moons"),
+      st("celestial", "sun-face", W * 0.3, H * 0.2, -8, 0.7),
+      st("moons", "crescent-with-stars", W * 0.72, H * 0.22, 8, 0.7),
+      text("written in the stars", W / 2, H * 0.42, 30, "display", "#2b2f5a"),
+      text(owner ? `— ${owner}` : "— me", W / 2, H * 0.5, 24, "cursive", "#6a3d9a"),
+      st("celestial", "constellation", W * 0.5, H * 0.66, 0, 0.75),
+      st("celestial", "ringed-planet", W * 0.22, H * 0.82, -10, 0.6),
+      st("celestial", "comet", W * 0.78, H * 0.82, 12, 0.6),
+    ],
+  },
+  {
+    id: "garden",
+    name: "garden diary",
+    make: (W, H, owner) => [
+      frame("vine-leaves"),
+      washi("sage-checks", W * 0.5, 58, 2, 160),
+      cut("paper-label-scalloped", W / 2, H * 0.36, 0, 1),
+      text(owner ? `${owner}'s garden` : "little garden", W / 2, H * 0.36, 26, "casual", "#2f5a3a"),
+      st("garden", "mushroom", W * 0.24, H * 0.62, -6, 0.7),
+      st("garden", "potted-sunflower", W * 0.76, H * 0.62, 6, 0.7),
+      st("garden", "bee", W * 0.56, H * 0.5, 14, 0.45),
+      st("garden", "four-leaf-clover", W * 0.5, H * 0.8, 0, 0.55),
+    ],
+  },
+  {
+    id: "y2k",
+    name: "y2k",
+    make: (W, H, owner) => [
+      frame("polka-dots"),
+      st("y2k", "chrome-heart", W / 2, H * 0.24, 0, 0.9),
+      text(owner ? `${owner}'s world` : "my world", W / 2, H * 0.42, 34, "messy", "#c9487a", -4),
+      text("keep out!!", W / 2, H * 0.5, 24, "marker", "#6a3d9a", 3),
+      st("y2k", "flip-phone", W * 0.22, H * 0.7, -14, 0.65),
+      st("y2k", "star-sunglasses", W * 0.76, H * 0.66, 10, 0.65),
+      st("y2k", "butterfly-clip", W * 0.5, H * 0.82, 0, 0.6),
+      st("doodles", "star-burst", W * 0.8, H * 0.86, 0, 0.45),
+    ],
+  },
+  {
+    id: "vintage",
+    name: "vintage letters",
+    make: (W, H, owner) => [
+      frame("vintage-stamp-edge"),
+      cut("torn-kraft-scrap", W / 2, H * 0.35, -2, 1.1),
+      text("dear diary,", W / 2, H * 0.32, 30, "cursive", "#4a2e1c"),
+      text(owner ? `yours, ${owner}` : "yours, always", W / 2, H * 0.39, 20, "casual", "#4a2e1c"),
+      st("vintage", "postage-stamp", W * 0.78, H * 0.16, 8, 0.6),
+      st("vintage", "wax-seal", W * 0.5, H * 0.56, 0, 0.6),
+      cut("envelope-small", W * 0.28, H * 0.76, -8, 0.7),
+      st("vintage", "old-key", W * 0.72, H * 0.78, 20, 0.6),
+    ],
+  },
+  {
+    id: "cozy",
+    name: "cozy nights",
+    make: (W, H, owner) => [
+      frame("scalloped"),
+      cut("polaroid-empty", W * 0.34, H * 0.3, -6, 0.8),
+      cut("sticky-note-yellow", W * 0.7, H * 0.32, 6, 0.7),
+      text("note to self: rest", W * 0.7, H * 0.32, 16, "messy", "#3b2a4a", 6),
+      text(owner ? `${owner}'s little book` : "my little book", W / 2, H * 0.55, 28, "casual", "#5a3a2a"),
+      st("cozy", "steamy-mug", W * 0.22, H * 0.76, -6, 0.65),
+      st("cozy", "candle", W * 0.5, H * 0.8, 0, 0.6),
+      st("cozy", "open-book", W * 0.78, H * 0.76, 8, 0.65),
+    ],
+  },
+  {
+    id: "doodle",
+    name: "doodle page",
+    make: (W, H, owner) => [
+      frame("hand-dashed"),
+      cut("index-card-lined", W / 2, H * 0.34, -2, 1),
+      text("this diary belongs to", W / 2, H * 0.31, 22, "marker", "#23408e"),
+      text(owner ?? "__________", W / 2, H * 0.37, 28, "messy", "#23408e"),
+      st("doodles", "squiggle-underline", W / 2, H * 0.45, 0, 0.9),
+      st("doodles", "curly-arrow", W * 0.3, H * 0.6, -10, 0.8),
+      st("animals", "frog", W * 0.68, H * 0.66, 6, 0.7),
+      st("doodles", "hearts-trail", W * 0.5, H * 0.84, 0, 0.8),
     ],
   },
 ];

@@ -115,6 +115,125 @@ export const STICKER_PACKS: StickerPack[] = [
       { id: "clouds/cloud-trio", src: "/stickers/packs/clouds/cloud-trio.svg", w: 120, h: 120 },
     ],
   },
+  {
+    id: "coquette",
+    name: "Coquette",
+    stickers: [
+      { id: "coquette/pearl-strand", src: "/stickers/packs/coquette/pearl-strand.svg", w: 120, h: 120 },
+      { id: "coquette/satin-bow-pearls", src: "/stickers/packs/coquette/satin-bow-pearls.svg", w: 120, h: 120 },
+      { id: "coquette/lace-heart", src: "/stickers/packs/coquette/lace-heart.svg", w: 120, h: 120 },
+      { id: "coquette/perfume-bottle", src: "/stickers/packs/coquette/perfume-bottle.svg", w: 120, h: 120 },
+      { id: "coquette/ballet-slipper", src: "/stickers/packs/coquette/ballet-slipper.svg", w: 120, h: 120 },
+      { id: "coquette/ribbon-tied-letter", src: "/stickers/packs/coquette/ribbon-tied-letter.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "sweets",
+    name: "Sweets & drinks",
+    stickers: [
+      { id: "sweets/strawberry", src: "/stickers/packs/sweets/strawberry.svg", w: 120, h: 120 },
+      { id: "sweets/boba-tea", src: "/stickers/packs/sweets/boba-tea.svg", w: 120, h: 120 },
+      { id: "sweets/iced-coffee", src: "/stickers/packs/sweets/iced-coffee.svg", w: 120, h: 120 },
+      { id: "sweets/cupcake", src: "/stickers/packs/sweets/cupcake.svg", w: 120, h: 120 },
+      { id: "sweets/macarons", src: "/stickers/packs/sweets/macarons.svg", w: 120, h: 120 },
+      { id: "sweets/strawberry-milk-carton", src: "/stickers/packs/sweets/strawberry-milk-carton.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "garden",
+    name: "Garden",
+    stickers: [
+      { id: "garden/mushroom", src: "/stickers/packs/garden/mushroom.svg", w: 120, h: 120 },
+      { id: "garden/four-leaf-clover", src: "/stickers/packs/garden/four-leaf-clover.svg", w: 120, h: 120 },
+      { id: "garden/leaf-sprig", src: "/stickers/packs/garden/leaf-sprig.svg", w: 120, h: 120 },
+      { id: "garden/potted-sunflower", src: "/stickers/packs/garden/potted-sunflower.svg", w: 120, h: 120 },
+      { id: "garden/bee", src: "/stickers/packs/garden/bee.svg", w: 120, h: 120 },
+      { id: "garden/watering-can", src: "/stickers/packs/garden/watering-can.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "celestial",
+    name: "Celestial",
+    stickers: [
+      { id: "celestial/sun-face", src: "/stickers/packs/celestial/sun-face.svg", w: 120, h: 120 },
+      { id: "celestial/ringed-planet", src: "/stickers/packs/celestial/ringed-planet.svg", w: 120, h: 120 },
+      { id: "celestial/constellation", src: "/stickers/packs/celestial/constellation.svg", w: 120, h: 120 },
+      { id: "celestial/sparkle-cluster", src: "/stickers/packs/celestial/sparkle-cluster.svg", w: 120, h: 120 },
+      { id: "celestial/comet", src: "/stickers/packs/celestial/comet.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "stationery",
+    name: "Stationery",
+    stickers: [
+      { id: "stationery/paperclip", src: "/stickers/packs/stationery/paperclip.svg", w: 120, h: 120 },
+      { id: "stationery/pencil", src: "/stickers/packs/stationery/pencil.svg", w: 120, h: 120 },
+      { id: "stationery/fountain-pen", src: "/stickers/packs/stationery/fountain-pen.svg", w: 120, h: 120 },
+      { id: "stationery/sticky-note", src: "/stickers/packs/stationery/sticky-note.svg", w: 120, h: 120 },
+      { id: "stationery/scissors", src: "/stickers/packs/stationery/scissors.svg", w: 120, h: 120 },
+      { id: "stationery/ink-bottle", src: "/stickers/packs/stationery/ink-bottle.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "cozy",
+    name: "Cozy",
+    stickers: [
+      { id: "cozy/candle", src: "/stickers/packs/cozy/candle.svg", w: 120, h: 120 },
+      { id: "cozy/steamy-mug", src: "/stickers/packs/cozy/steamy-mug.svg", w: 120, h: 120 },
+      { id: "cozy/open-book", src: "/stickers/packs/cozy/open-book.svg", w: 120, h: 120 },
+      { id: "cozy/cassette-tape", src: "/stickers/packs/cozy/cassette-tape.svg", w: 120, h: 120 },
+      { id: "cozy/instant-camera", src: "/stickers/packs/cozy/instant-camera.svg", w: 120, h: 120 },
+      { id: "cozy/headphones", src: "/stickers/packs/cozy/headphones.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "y2k",
+    name: "Y2K",
+    stickers: [
+      { id: "y2k/flip-phone", src: "/stickers/packs/y2k/flip-phone.svg", w: 120, h: 120 },
+      { id: "y2k/star-sunglasses", src: "/stickers/packs/y2k/star-sunglasses.svg", w: 120, h: 120 },
+      { id: "y2k/lip-gloss", src: "/stickers/packs/y2k/lip-gloss.svg", w: 120, h: 120 },
+      { id: "y2k/butterfly-clip", src: "/stickers/packs/y2k/butterfly-clip.svg", w: 120, h: 120 },
+      { id: "y2k/chrome-heart", src: "/stickers/packs/y2k/chrome-heart.svg", w: 120, h: 120 },
+      { id: "y2k/smiley-face", src: "/stickers/packs/y2k/smiley-face.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "vintage",
+    name: "Vintage",
+    stickers: [
+      { id: "vintage/postage-stamp", src: "/stickers/packs/vintage/postage-stamp.svg", w: 120, h: 120 },
+      { id: "vintage/wax-seal", src: "/stickers/packs/vintage/wax-seal.svg", w: 120, h: 120 },
+      { id: "vintage/old-key", src: "/stickers/packs/vintage/old-key.svg", w: 120, h: 120 },
+      { id: "vintage/pocket-watch", src: "/stickers/packs/vintage/pocket-watch.svg", w: 120, h: 120 },
+      { id: "vintage/rose-ticket", src: "/stickers/packs/vintage/rose-ticket.svg", w: 120, h: 120 },
+      { id: "vintage/film-camera", src: "/stickers/packs/vintage/film-camera.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "animals",
+    name: "Animal friends",
+    stickers: [
+      { id: "animals/bunny", src: "/stickers/packs/animals/bunny.svg", w: 120, h: 120 },
+      { id: "animals/puppy", src: "/stickers/packs/animals/puppy.svg", w: 120, h: 120 },
+      { id: "animals/duck", src: "/stickers/packs/animals/duck.svg", w: 120, h: 120 },
+      { id: "animals/frog", src: "/stickers/packs/animals/frog.svg", w: 120, h: 120 },
+      { id: "animals/bear", src: "/stickers/packs/animals/bear.svg", w: 120, h: 120 },
+      { id: "animals/hamster", src: "/stickers/packs/animals/hamster.svg", w: 120, h: 120 },
+    ],
+  },
+  {
+    id: "doodles",
+    name: "Doodles",
+    stickers: [
+      { id: "doodles/curly-arrow", src: "/stickers/packs/doodles/curly-arrow.svg", w: 160, h: 80 },
+      { id: "doodles/swirl", src: "/stickers/packs/doodles/swirl.svg", w: 120, h: 120 },
+      { id: "doodles/squiggle-underline", src: "/stickers/packs/doodles/squiggle-underline.svg", w: 160, h: 40 },
+      { id: "doodles/star-burst", src: "/stickers/packs/doodles/star-burst.svg", w: 120, h: 120 },
+      { id: "doodles/hearts-trail", src: "/stickers/packs/doodles/hearts-trail.svg", w: 160, h: 80 },
+      { id: "doodles/cloud-doodle", src: "/stickers/packs/doodles/cloud-doodle.svg", w: 120, h: 120 },
+    ],
+  },
 ];
 
 export type Washi = { id: string; name: string; src: string };
@@ -126,6 +245,12 @@ export const WASHI: Washi[] = [
   { id: "floral-cream", name: "Floral cream", src: "/stickers/washi/floral-cream.svg" },
   { id: "kraft-hearts", name: "Kraft hearts", src: "/stickers/washi/kraft-hearts.svg" },
   { id: "starry-navy", name: "Starry navy", src: "/stickers/washi/starry-navy.svg" },
+  { id: "cherry-print", name: "Cherry print", src: "/stickers/washi/cherry-print.svg" },
+  { id: "strawberry-print", name: "Strawberry print", src: "/stickers/washi/strawberry-print.svg" },
+  { id: "lavender-plaid", name: "Lavender plaid", src: "/stickers/washi/lavender-plaid.svg" },
+  { id: "sage-checks", name: "Sage checks", src: "/stickers/washi/sage-checks.svg" },
+  { id: "heart-dots-red", name: "Heart dots red", src: "/stickers/washi/heart-dots-red.svg" },
+  { id: "cloud-blue", name: "Cloud blue", src: "/stickers/washi/cloud-blue.svg" },
 ];
 
 export type Frame = { id: string; name: string; src: string };
@@ -135,4 +260,34 @@ export const FRAMES: Frame[] = [
   { id: "scalloped", name: "Scalloped", src: "/stickers/frames/scalloped.svg" },
   { id: "floral-corners", name: "Floral corners", src: "/stickers/frames/floral-corners.svg" },
   { id: "doodle-stars", name: "Doodle stars", src: "/stickers/frames/doodle-stars.svg" },
+  { id: "lace-edge", name: "Lace edge", src: "/stickers/frames/lace-edge.svg" },
+  { id: "gingham-border", name: "Gingham border", src: "/stickers/frames/gingham-border.svg" },
+  { id: "polka-dots", name: "Polka dots", src: "/stickers/frames/polka-dots.svg" },
+  { id: "pearl-border", name: "Pearl border", src: "/stickers/frames/pearl-border.svg" },
+  { id: "ribbon-corners", name: "Ribbon corners", src: "/stickers/frames/ribbon-corners.svg" },
+  { id: "vine-leaves", name: "Vine leaves", src: "/stickers/frames/vine-leaves.svg" },
+  { id: "stars-and-moons", name: "Stars and moons", src: "/stickers/frames/stars-and-moons.svg" },
+  { id: "vintage-stamp-edge", name: "Vintage stamp edge", src: "/stickers/frames/vintage-stamp-edge.svg" },
+];
+
+export type Cutout = { id: string; name: string; src: string; w: number; h: number };
+
+// Paper pieces for scrapbooking (no die-cut outline); w/h = viewBox width/height
+export const CUTOUTS: Cutout[] = [
+  { id: "torn-notebook-paper", name: "Torn notebook paper", src: "/stickers/cutouts/torn-notebook-paper.svg", w: 200, h: 150 },
+  { id: "torn-kraft-scrap", name: "Torn kraft scrap", src: "/stickers/cutouts/torn-kraft-scrap.svg", w: 180, h: 120 },
+  { id: "sticky-note-yellow", name: "Sticky note yellow", src: "/stickers/cutouts/sticky-note-yellow.svg", w: 160, h: 160 },
+  { id: "sticky-note-pink", name: "Sticky note pink", src: "/stickers/cutouts/sticky-note-pink.svg", w: 160, h: 160 },
+  { id: "ticket-stub", name: "Ticket stub", src: "/stickers/cutouts/ticket-stub.svg", w: 220, h: 100 },
+  { id: "price-tag-with-string", name: "Price tag with string", src: "/stickers/cutouts/price-tag-with-string.svg", w: 160, h: 110 },
+  { id: "lace-doily", name: "Lace doily", src: "/stickers/cutouts/lace-doily.svg", w: 200, h: 200 },
+  { id: "paper-label-scalloped", name: "Paper label scalloped", src: "/stickers/cutouts/paper-label-scalloped.svg", w: 200, h: 120 },
+  { id: "film-strip", name: "Film strip", src: "/stickers/cutouts/film-strip.svg", w: 240, h: 100 },
+  { id: "polaroid-empty", name: "Polaroid empty", src: "/stickers/cutouts/polaroid-empty.svg", w: 160, h: 190 },
+  { id: "envelope-small", name: "Envelope small", src: "/stickers/cutouts/envelope-small.svg", w: 180, h: 120 },
+  { id: "gingham-heart-paper", name: "Gingham heart paper", src: "/stickers/cutouts/gingham-heart-paper.svg", w: 160, h: 150 },
+  { id: "receipt-strip", name: "Receipt strip", src: "/stickers/cutouts/receipt-strip.svg", w: 110, h: 240 },
+  { id: "index-card-lined", name: "Index card lined", src: "/stickers/cutouts/index-card-lined.svg", w: 220, h: 140 },
+  { id: "washi-corner-pair", name: "Washi corner pair", src: "/stickers/cutouts/washi-corner-pair.svg", w: 200, h: 200 },
+  { id: "speech-bubble-paper", name: "Speech bubble paper", src: "/stickers/cutouts/speech-bubble-paper.svg", w: 200, h: 150 },
 ];

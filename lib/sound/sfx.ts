@@ -176,8 +176,8 @@ export function playBurn() {
   const c = ac();
   if (!c) return;
   const t0 = c.currentTime;
-  for (let i = 0; i < 26; i++) {
-    const t = t0 + Math.random() * 3;
+  for (let i = 0; i < 60; i++) {
+    const t = t0 + 0.3 + Math.random() * 7.4;
     const src = noise(c, 0.03);
     const bp = c.createBiquadFilter();
     bp.type = "bandpass";
@@ -190,17 +190,18 @@ export function playBurn() {
     src.stop(t + 0.04);
   }
   // low "whoomph" of the flame
-  const src = noise(c, 3.2);
+  const src = noise(c, 8.2);
   const lp = c.createBiquadFilter();
   lp.type = "lowpass";
   lp.frequency.value = 400;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.12 * volume, t0 + 0.6);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
+  g.gain.exponentialRampToValueAtTime(0.12 * volume, t0 + 1.5);
+  g.gain.setValueAtTime(0.12 * volume, t0 + 6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 8);
   src.connect(lp).connect(g).connect(c.destination);
   src.start(t0);
-  src.stop(t0 + 3.2);
+  src.stop(t0 + 8.2);
 }
 
 /** Wax stamp pressed down: a soft thud. */

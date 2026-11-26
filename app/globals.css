@@ -359,3 +359,82 @@ html.lenis-on body {
     transform: translateX(-50%);
   }
 }
+
+/* Chrome over the desk: dark frosted glass so it reads on any scene (light or dark). */
+.dd-glass {
+  background: rgba(22, 13, 8, 0.62);
+  color: #fbf3e4;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.dd-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  color: #fbf3e4;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.dd-glass-btn:hover,
+.dd-glass-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+@media (max-width: 420px) {
+  .dd-glass-btn {
+    padding: 0.3rem 0.45rem;
+  }
+}
+
+/* Paper surfaces are light: make native controls (selects, their option lists,
+   checkboxes, range sliders) use light-mode colours so text never vanishes. */
+.paper,
+.paper * {
+  color-scheme: light;
+}
+select.ink-input,
+.paper select {
+  background-color: transparent;
+  color: var(--ink);
+}
+select.ink-input option,
+.paper select option {
+  color: #23202a;
+  background-color: #fbf7ec;
+}
+
+/* "Start a new page" and "each day on a new page" */
+.dd-flow .page-break {
+  break-before: column;
+  height: 0;
+  margin: 0;
+  overflow: visible;
+}
+.dd-flow .page-break.ProseMirror-selectednode::before {
+  content: "✂ new page here (press delete to remove)";
+  display: block;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  color: var(--ink-soft);
+  transform: translateY(-14px);
+}
+.dd-flow.new-day-page .dateline:not(:first-child) {
+  break-before: column;
+}
+
+/* coloured highlighter: TipTap sets the colour inline; keep the soft marker shape */
+.dd-flow mark[data-color] {
+  background-image: linear-gradient(100deg, var(--paper) 0 1.5%, transparent 3% 96%, var(--paper) 98.5%);
+}
+
+/* the blank front page gently invites decorating */
+.dd-invite span span:nth-child(2) {
+  animation: dd-breathe 2.6s ease-in-out infinite;
+}
+@keyframes dd-breathe {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Group, Image as KImage, Layer, Line, Rect, Stage, Text as KText, Transformer } from "react-konva";
+import { Group, Image as KImage, Layer, Line, Path as KPath, Rect, Stage, Text as KText, Transformer } from "react-konva";
 import type Konva from "konva";
 import { useConvex } from "convex/react";
 import { motion } from "motion/react";
@@ -9,14 +9,16 @@ import { useGeometry } from "@/lib/book/geometry";
 import { uploadPhoto } from "@/lib/decor/assets";
 import { QUOTES, TEMPLATES } from "@/lib/decor/templates";
 import { BRUSH, newId, type Brush, type DecorEl, type DoodleEl, type PhotoEl, type TextEl } from "@/lib/decor/types";
-import { FRAMES, STICKER_PACKS, WASHI } from "@/lib/stickers/manifest";
+import { CUTOUTS, FRAMES, STICKER_PACKS, WASHI } from "@/lib/stickers/manifest";
 import { useVault } from "@/lib/vault/VaultProvider";
 import type { FontKey } from "@/themes";
-import { POLAROID, usePhoto, WASHI_CLIP } from "./DecorView";
+import { POLAROID, TAPE, usePhoto, WASHI_CLIP } from "./DecorView";
+import { OUTLINED, PHOTO_FRAMES, shapePath, type PhotoFrame } from "@/lib/decor/photoShapes";
 
-type Tool = "stickers" | "washi" | "text" | "photo" | "draw" | "frames" | "templates";
+type Tool = "stickers" | "cutouts" | "washi" | "text" | "photo" | "draw" | "frames" | "templates";
 const TOOLS: [Tool, string][] = [
   ["stickers", "stickers"],
+  ["cutouts", "cutouts"],
   ["washi", "washi"],
   ["text", "words"],
   ["photo", "polaroid"],
@@ -24,7 +26,7 @@ const TOOLS: [Tool, string][] = [
   ["frames", "borders"],
   ["templates", "templates"],
 ];
-const INK_COLORS = ["#3b2a4a", "#23408e", "#c9487a", "#6a3d9a", "#8a5a3c", "#2f7a5a", "#d9435a", "#f2b84b"];
+const INK_COLORS = ["#3b2a4a", "#23408e", "#c9487a", "#6a3d9a", "#8a5a3c", "#2f7a5a", "#d9435a", "#f2b84b", "#ffffff", "#f6b8c8"];
 const FONTS: (FontKey | "display")[] = ["casual", "cursive", "messy", "neat", "marker", "typewriter", "display"];
 const FONT_VAR: Record<string, string> = {
   display: "--font-fraunces",
@@ -100,9 +102,9 @@ function StickerNode(p: NodeProps<Extract<DecorEl, { type: "sticker" }>>) {
       offsetX={p.el.w / 2}
       offsetY={p.el.h / 2}
       shadowColor="black"
-      shadowBlur={6}
-      shadowOpacity={0.22}
-      shadowOffsetY={3}
+      shadowBlur={p.el.flat ? 3 : 6}
+      shadowOpacity={p.el.flat ? 0.14 : 0.22}
+      shadowOffsetY={p.el.flat ? 1 : 3}
     />
   );
 }
@@ -143,6 +145,29 @@ function TextNode(p: NodeProps<TextEl>) {
 function PhotoNode(p: NodeProps<PhotoEl>) {
   const url = usePhoto(p.el.assetId);
   const img = useImage(url);
+  const f = p.el.frame ?? "polaroid";
+  if (f !== "polaroid") {
+    const { w, h } = p.el;
+    const d = shapePath(f, w, h, p.el.id);
+    return (
+      <Group {...common(p)} id={p.el.id} offsetX={w / 2} offsetY={h / 2}>
+        {OUTLINED.includes(f) ? (
+          <KPath data={d} fill="#fff" stroke="#fff" strokeWidth={12} lineJoin="round" shadowColor="black" shadowBlur={10} shadowOpacity={0.28} shadowOffsetY={5} />
+        ) : (
+          <KPath data={d} fill="#e8e2d6" shadowColor="black" shadowBlur={10} shadowOpacity={0.28} shadowOffsetY={5} />
+        )}
+        <Group clipFunc={() => [new Path2D(d)]}>
+          {img ? <KImage image={img} width={w} height={h} crop={cover(img, w, h)} /> : <Rect width={w} height={h} fill="#e8e2d6" />}
+        </Group>
+        {f === "taped" && (
+          <>
+            <Rect x={-14} y={-6} width={54} height={18} fill={TAPE} rotation={-32} />
+            <Rect x={w - 40} y={-6} width={54} height={18} fill={TAPE} rotation={32} />
+          </>
+        )}
+      </Group>
+    );
+  }
   const { pad, bottom } = POLAROID;
   const W = p.el.w + pad * 2;
   const H = p.el.h + pad + bottom;
@@ -229,6 +254,7 @@ export function Decorator({
   const [color, setColor] = useState(INK_COLORS[0]);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
   const drawing = useRef<DoodleEl | null>(null);
   const [liveDoodle, setLiveDoodle] = useState<DoodleEl | null>(null);
   const trRef = useRef<Konva.Transformer>(null);
@@ -245,19 +271,56 @@ export function Decorator({
   const wide = vp.w >= 900;
   const k = Math.min(wide ? (vp.w - 420) / W : (vp.w - 24) / W, wide ? (vp.h - 90) / H : (vp.h * 0.56) / H, 1.4);
 
-  const commit = useCallback(
-    (next: DecorEl[]) => {
-      setHistory((h) => [...h.slice(0, at + 1), next].slice(-60));
-      setAt((a) => Math.min(a + 1, 59));
-    },
-    [at],
-  );
+  const atRef = useRef(0);
+  useEffect(() => {
+    atRef.current = at; // undo/redo move the cursor; keep the ref in step
+  }, [at]);
+  /** Apply a change to the latest elements (safe even from async callbacks). */
+  const update = useCallback((fn: (cur: DecorEl[]) => DecorEl[]) => {
+    setHistory((h) => {
+      const cur = h[Math.min(atRef.current, h.length - 1)];
+      const next = [...h.slice(0, atRef.current + 1), fn(cur)].slice(-60);
+      atRef.current = next.length - 1;
+      setAt(next.length - 1);
+      return next;
+    });
+  }, []);
+  const commit = useCallback((next: DecorEl[]) => update(() => next), [update]);
   const patch = (id: string, p: Partial<DecorEl>) => commit(els.map((e) => (e.id === id ? ({ ...e, ...p } as DecorEl) : e)));
+  const center = () => scatter(W, H);
   const add = (el: DecorEl) => {
-    commit([...els, el]);
+    update((cur) => [...cur, el]);
     if (el.type !== "doodle" && el.type !== "frame") setSelected(el.id);
   };
-  const center = () => scatter(W, H);
+
+  /** Encrypt + upload a photo from the gallery / laptop / clipboard and place it. */
+  const addPhotoFile = async (file: File, at?: { x: number; y: number }) => {
+    if (!file.type.startsWith("image/")) return;
+    setBusy("sealing it…");
+    try {
+      const r = await vault.withMasterKey((key) => uploadPhoto(client, key, file));
+      const w = 170;
+      const h = Math.min(220, Math.round((w * r.h) / r.w));
+      const place = at ? { x: at.x, y: at.y, rotation: (Math.random() - 0.5) * 10 } : center();
+      add({ id: newId(), type: "photo", assetId: r.id, w, h, scale: 1, frame: "polaroid", ...place });
+      setBusy(null);
+    } catch {
+      setBusy("couldn't add that one, try another?");
+    }
+  };
+
+  // Paste a photo (Ctrl/Cmd+V).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) return;
+      e.preventDefault();
+      setTool("photo");
+      files.forEach((f) => void addPhotoFile(f));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
   const sel = els.find((e) => e.id === selected);
 
   useEffect(() => {
@@ -340,7 +403,24 @@ export function Decorator({
     >
       {/* canvas */}
       <div className="relative grid flex-1 place-items-center p-3">
-        <div className="relative" style={{ width: W * k, height: H * k }}>
+        <div
+          className="relative"
+          style={{ width: W * k, height: H * k, outline: dropping ? "3px dashed #f2b866" : undefined, outlineOffset: 6 }}
+          onDragOver={(e) => {
+            if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
+              e.preventDefault();
+              setDropping(true);
+            }
+          }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropping(false);
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            const at = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+            Array.from(e.dataTransfer.files).forEach((f, i) => void addPhotoFile(f, { x: at.x + i * 24, y: at.y + i * 24 }));
+          }}
+        >
           <div className="pointer-events-none absolute left-0 top-0" style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0" }}>
             {background}
           </div>
@@ -502,6 +582,25 @@ export function Decorator({
             </>
           )}
 
+          {tool === "cutouts" && (
+            <>
+              <p className="mb-2 font-hand text-base text-ink-soft">paper scraps to write on, layer and tape down</p>
+              <div className="grid grid-cols-3 gap-2">
+                {CUTOUTS.map((c) => (
+                  <button
+                    key={c.id}
+                    aria-label={`Add ${c.name.toLowerCase()} cutout`}
+                    onClick={() => add({ id: newId(), type: "sticker", flat: true, src: c.src, w: c.w, h: c.h, scale: 0.8, ...center() })}
+                    className="grid aspect-square place-items-center rounded-lg hover:bg-ink/5"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.src} alt="" className="h-full w-full object-contain p-1" />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
           {tool === "washi" && (
             <div className="grid grid-cols-2 gap-3">
               {WASHI.map((t) => (
@@ -519,43 +618,54 @@ export function Decorator({
           {tool === "text" && <TextPanel sel={sel?.type === "text" ? sel : undefined} owner={owner} add={add} patch={patch} center={center} />}
 
           {tool === "photo" && (
-            <div className="space-y-2 font-hand text-lg text-ink">
-              <label className="block cursor-pointer rounded-xl border-2 border-dashed border-ink/25 p-5 text-center hover:bg-ink/5">
-                {busy ?? "choose a photo 📷"}
+            <div className="space-y-3 font-hand text-lg text-ink">
+              <label className="block cursor-pointer rounded-xl border-2 border-dashed border-ink/25 p-4 text-center hover:bg-ink/5">
+                {busy ?? "📷 add photos from your gallery or computer"}
+                <span className="mt-1 block font-sans text-xs text-ink-soft">or drag them onto the page · or paste with Ctrl/⌘+V</span>
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   className="sr-only"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
                     e.target.value = "";
-                    if (!f) return;
-                    setBusy("sealing it…");
-                    try {
-                      const r = await vault.withMasterKey((key) => uploadPhoto(client, key, f));
-                      const w = 170;
-                      const h = Math.round((w * r.h) / r.w);
-                      add({ id: newId(), type: "photo", assetId: r.id, w, h: Math.min(h, 220), scale: 1, ...center() });
-                      setBusy(null);
-                    } catch {
-                      setBusy("couldn't add that one, try another?");
-                    }
+                    files.forEach((f, i) => void addPhotoFile(f, { x: W / 2 + i * 24, y: H / 2 + i * 24 }));
                   }}
                 />
               </label>
-              <p className="text-base leading-5 text-ink-soft">
-                The photo is shrunk and its hidden details (location, camera) removed, then encrypted on this device before upload. Only you can see it.
-              </p>
-              {sel?.type === "photo" && (
-                <input
-                  className="ink-input"
-                  placeholder="caption"
-                  maxLength={30}
-                  value={sel.caption ?? ""}
-                  onChange={(e) => patch(sel.id, { caption: e.target.value })}
-                  aria-label="Polaroid caption"
-                />
+              {sel?.type === "photo" ? (
+                <>
+                  <p className="text-ink-soft">shape</p>
+                  <div className="flex flex-wrap gap-2">
+                    {PHOTO_FRAMES.map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => patch(sel.id, { frame: f.id as PhotoFrame, ...(f.id === "circle" || f.id === "heart" ? { h: sel.w } : {}) })}
+                        aria-pressed={(sel.frame ?? "polaroid") === f.id}
+                        className={`rounded-full px-3 text-base ${(sel.frame ?? "polaroid") === f.id ? "bg-ink text-paper" : "ring-1 ring-ink/15"}`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  {(sel.frame ?? "polaroid") === "polaroid" && (
+                    <input
+                      className="ink-input"
+                      placeholder="caption"
+                      maxLength={30}
+                      value={sel.caption ?? ""}
+                      onChange={(e) => patch(sel.id, { caption: e.target.value })}
+                      aria-label="Polaroid caption"
+                    />
+                  )}
+                </>
+              ) : (
+                <p className="text-base text-ink-soft">tap a photo on the page to change its shape: polaroid, circle or heart cutout, torn, taped…</p>
               )}
+              <p className="text-sm leading-5 text-ink-soft">
+                Photos are shrunk, their hidden details (location, camera) removed, and encrypted on this device before upload. Only you can see them.
+              </p>
             </div>
           )}
 
@@ -619,6 +729,13 @@ function ColorRow({ value, onChange }: { value: string; onChange: (c: string) =>
       {INK_COLORS.map((c) => (
         <button key={c} aria-label={`colour ${c}`} onClick={() => onChange(c)} className={`h-7 w-7 rounded-full ${value === c ? "ring-2 ring-ink ring-offset-2" : ""}`} style={{ background: c }} />
       ))}
+      <label
+        className={`relative h-7 w-7 cursor-pointer overflow-hidden rounded-full ${INK_COLORS.includes(value) ? "" : "ring-2 ring-ink ring-offset-2"}`}
+        title="any colour"
+        style={{ background: INK_COLORS.includes(value) ? "conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)" : value }}
+      >
+        <input type="color" className="absolute inset-0 opacity-0" value={value.startsWith("#") ? value : "#3b2a4a"} onChange={(e) => onChange(e.target.value)} aria-label="Pick any colour" />
+      </label>
     </div>
   );
 }

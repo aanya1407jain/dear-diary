@@ -4,7 +4,8 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef }
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
-import { Dateline, DatelineClick, DatelineGuard, InkSettle } from "@/lib/editor/extensions";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Dateline, DatelineClick, DatelineGuard, InkSettle, PageBreak } from "@/lib/editor/extensions";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
 import { paginate, type Block } from "@/lib/paginate/paginate";
 import type { Entry } from "@/lib/sync/useEntrySync";
@@ -26,6 +27,8 @@ export type WritingHandle = {
   removeEntry: (uid: string) => void;
   /** Set the mood sticker on the date line at `pos`. */
   setMood: (pos: number, mood: string | null) => void;
+  /** Start a fresh page after the caret (or at the end). */
+  newPage: () => void;
   editor: () => Editor | null;
 };
 
@@ -43,18 +46,27 @@ export type WritingProps = {
   /** Number of writing pages the text needs (from paginate()). */
   /** Where things landed after layout: page count + each day's first page. */
   onLayout: (layout: DiaryLayout) => void;
+  /** Each new day starts on a fresh page. */
+  newDayNewPage?: boolean;
+  /** Pages currently holding writing (so taps on blank pages after them can start a new page there). */
+  writingPages?: number;
   onType?: () => void;
 };
 
 /** Top-level blocks → lines, for paginate(). Uses the live column layout. */
-function measureBlocks(root: HTMLElement, scale: number, lineGap: number): Block[] {
+function measureBlocks(root: HTMLElement, scale: number, lineGap: number, newDayNewPage: boolean): Block[] {
   const blocks: Block[] = [];
   for (const el of Array.from(root.children) as HTMLElement[]) {
     let h = 0;
     for (const r of Array.from(el.getClientRects())) h += r.height / scale;
     const isDate = el.classList.contains("dateline");
     const isHeading = el.tagName === "H2";
+    if (el.classList.contains("page-break")) {
+      blocks.push({ lines: 0, newPage: true });
+      continue;
+    }
     blocks.push({
+      newPage: isDate && newDayNewPage && blocks.length > 0,
       lines: Math.max(1, Math.round(h / lineGap)),
       keepTogether: isDate || isHeading,
       keepWithNext: isDate || isHeading,
@@ -69,10 +81,12 @@ function measureBlocks(root: HTMLElement, scale: number, lineGap: number): Block
  * sit exactly in those pages' writing areas, and clipped to them.
  */
 export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function DiaryWriting(
-  { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onLayout, onType },
+  { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onLayout, onType, newDayNewPage = true, writingPages = 1 },
   ref,
 ) {
   const g = useGeometry();
+  const newDayRef = useRef(newDayNewPage);
+  newDayRef.current = newDayNewPage;
   const geoRef = useRef<Geometry>(g);
   geoRef.current = g;
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -105,7 +119,7 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
     measureTimer.current = setTimeout(() => {
       const geo = geoRef.current;
       const root = editor.view.dom as HTMLElement;
-      const layout = paginate(measureBlocks(root, scaleRef.current, geo.lineGap), geo.lines);
+      const layout = paginate(measureBlocks(root, scaleRef.current, geo.lineGap, newDayRef.current), geo.lines);
       const entries: EntryPlace[] = [];
       const kids = Array.from(root.children) as HTMLElement[];
       kids.forEach((el, i) => {
@@ -143,8 +157,11 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
         dropcursor: false,
         heading: { levels: [2] },
       }),
-      Highlight,
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
       Dateline,
+      PageBreak,
       DatelineClick,
       DatelineGuard,
       InkSettle,
@@ -152,7 +169,7 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
     content: docFromEntries(withToday(initial)),
     editorProps: {
       attributes: {
-        class: "dd-flow",
+        class: newDayNewPage ? "dd-flow new-day-page" : "dd-flow",
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": "Your diary. Write anything.",
@@ -177,6 +194,12 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       html: () => editor?.getHTML() ?? "",
       entries: () => (editor ? entriesFromDoc(editor.getJSON()) : []),
       focusEnd: () => editor?.commands.focus("end"),
+      newPage: () => {
+        if (!editor) return;
+        const chain = editor.chain().focus();
+        if (!editor.isFocused) chain.focus("end");
+        chain.insertContent([{ type: "pageBreak" }, { type: "paragraph" }]).run();
+      },
       setMood: (pos: number, mood: string | null) => {
         if (!editor) return;
         const node = editor.state.doc.nodeAt(pos);
@@ -232,6 +255,13 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
     [editor],
   );
 
+  // Switching "each day on a new page" on/off changes the editor's layout class.
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.classList.toggle("new-day-page", newDayNewPage);
+    measure(editor);
+  }, [editor, newDayNewPage, measure]);
+
   // Re-measure when the handwriting font finishes loading or the text area changes size.
   useEffect(() => {
     if (!editor) return;
@@ -278,8 +308,22 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
         zIndex: 5,
       }}
       onClick={(e) => {
-        // A click on blank paper below the text: continue writing at the end.
-        if (editor && e.target === e.currentTarget) editor.commands.focus("end");
+        if (!editor || e.target !== e.currentTarget) return;
+        // Which page did they tap? (the clip spans the visible writing pages)
+        const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const x = (e.clientX - box.left) / scale;
+        const tapped = first + Math.max(0, Math.min(writingVisible.length - 1, Math.floor(x / g.W)));
+        const lastWritten = FIRST_WRITING_PAGE + Math.max(1, writingPages) - 1;
+        const gap = tapped - lastWritten;
+        if (gap <= 0) {
+          // Blank space under the text: keep writing at the end.
+          editor.commands.focus("end");
+          return;
+        }
+        // A blank page further on: start writing right there, leaving the pages in between blank.
+        const content = [];
+        for (let i = 0; i < gap; i++) content.push({ type: "pageBreak" }, { type: "paragraph" });
+        editor.chain().focus("end").insertContent(content).run();
       }}
     >
       <div className="absolute top-0" style={{ left: flowLeft - clipLeft }}>

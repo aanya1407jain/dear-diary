@@ -145,8 +145,8 @@ export function Hero() {
               <Sheet
                 depth={3}
                 sheetRef={(el) => (sheets.current[1] = el)}
-                front={<Leaf side="front"><Feature kicker="for the overthinkers" title="say it all" note="the replay, the what-ifs, the 'why did I say that'." /></Leaf>}
-                back={<Leaf side="back"><Feature kicker="lamp on, room dark" title="write at 3am" note="PIN, and you're on your last page. that fast." /></Leaf>}
+                front={<Leaf side="front"><Feature kicker="for every kind of day" title="say it all" note="the good days, the messy days, the plans and the crushes." /></Leaf>}
+                back={<Leaf side="back"><Feature kicker="morning, lunch break, 3am" title="write anytime" note="PIN, and you're on your page. a fresh page whenever you want." /></Leaf>}
               />
               {/* the cover */}
               <Sheet
@@ -170,9 +170,9 @@ export function Hero() {
 
       {/* intro words */}
       <div ref={intro} className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center sm:top-[10%]">
-        <p className="-rotate-2 font-hand text-2xl text-room-glow/90 sm:text-3xl">it&apos;s 3am and I can&apos;t sleep…</p>
+        <p className="-rotate-2 font-hand text-2xl text-room-glow/90 sm:text-3xl">for every thought, every day…</p>
         <h1 className="mt-1 font-display text-6xl italic leading-[0.9] text-paper sm:text-8xl">dear diary,</h1>
-        <p className="mx-auto mt-4 max-w-md font-display text-lg text-paper/75 sm:text-xl">a private diary for overthinkers. locked so tight that not even we can read it.</p>
+        <p className="mx-auto mt-4 max-w-md font-display text-lg text-paper/75 sm:text-xl">a private diary that feels like the real thing, locked so tight that not even we can read it.</p>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-5 text-center font-hand text-xl text-paper/60">scroll to open ↓</div>
     </section>
