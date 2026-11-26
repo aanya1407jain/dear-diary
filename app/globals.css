@@ -333,3 +333,29 @@ body {
 .dd-night .dd-chrome:focus-within {
   opacity: 1;
 }
+
+/* ───────── landing page ───────── */
+html.lenis-on,
+html.lenis-on body {
+  height: auto;
+}
+.lenis-on.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis-on.lenis-stopped {
+  overflow: hidden;
+}
+@media (pointer: fine) {
+  html.ink-cursor,
+  html.ink-cursor * {
+    cursor: none !important;
+  }
+}
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
