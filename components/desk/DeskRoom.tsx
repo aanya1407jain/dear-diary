@@ -607,6 +607,14 @@ function Room({
                   >
                     ←<span className="hidden sm:inline"> close</span>
                   </button>
+                  <button
+                    onClick={() => jumpTo(0)}
+                    className="dd-glass-btn"
+                    aria-label="Go to the front page"
+                    title="front page"
+                  >
+                    ✿<span className="hidden sm:inline"> front page</span>
+                  </button>
                 </div>
                 <div className="dd-glass flex items-center">
                   <button
@@ -867,8 +875,8 @@ function Room({
                         aria-label="Redecorate your front page"
                       >
                         <DecorView elements={decor.pages.front!.elements} />
-                        <span className="dd-glass absolute bottom-3 right-3 rounded-full px-3 py-0.5 font-hand text-base opacity-70 transition-opacity group-hover:opacity-100">
-                          ✿ redecorate
+                        <span className="dd-glass absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-4 py-1 font-hand text-lg opacity-90 transition-opacity group-hover:opacity-100">
+                          ✿ tap to keep decorating
                         </span>
                       </button>
                     );

@@ -112,8 +112,8 @@ export function CreateWizard() {
         className="pointer-events-none fixed inset-0"
         style={{ background: "radial-gradient(ellipse 60% 55% at 30% 40%, color-mix(in oklab, var(--room-glow) 24%, transparent), transparent 70%)" }}
       />
-      <div className="relative mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[1fr_minmax(360px,460px)] md:items-center md:py-10">
-        <section className="sticky top-0 z-10 -mx-4 bg-[var(--room)]/80 px-4 pb-3 pt-2 backdrop-blur-sm md:static md:m-0 md:bg-transparent md:p-0 md:backdrop-blur-0">
+      <div className="relative mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[1fr_minmax(360px,460px)] md:items-start md:py-10">
+        <section className="sticky top-0 z-10 -mx-4 bg-[var(--room)]/80 px-4 pb-3 pt-2 backdrop-blur-sm md:top-6 md:m-0 md:bg-transparent md:p-0 md:backdrop-blur-0">
           <div className="flex items-center justify-between font-hand text-lg text-paper/70">
             <Link href="/desk" className="hover:text-paper">
               ← desk
