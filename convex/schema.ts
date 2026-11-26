@@ -64,13 +64,18 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_user_order", ["userId", "orderKey"]),
 
-  /** One page (or the front page). Dates live inside `data`, encrypted. */
-  pages: defineTable({
+  /**
+   * One day's entry (date + text), encrypted. Pages are not stored: the
+   * client lays entries out onto pages itself (lib/paginate), so editing an
+   * early page never rewrites later rows.
+   */
+  entries: defineTable({
     userId: v.id("users"),
     diaryId: v.id("diaries"),
+    /** Opaque fractional-index key for order. Not derived from the date. */
     orderKey: v.string(),
     data: sealed,
-    /** Bumped on every write; used for per-page conflict detection. */
+    /** Bumped on every write; used for per-entry conflict detection. */
     rev: v.number(),
     updatedAt: v.number(),
   })

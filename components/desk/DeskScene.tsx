@@ -55,6 +55,13 @@ export function DeskScene({ children, dim }: { children: ReactNode; dim?: boolea
   const { sx, sy } = useParallax();
   return (
     <main className="room-grain fixed inset-0 overflow-hidden" style={{ background: "var(--room)" }}>
+      {/* Ink waver for handwriting: a tiny, low-frequency displacement (visual only). */}
+      <svg aria-hidden width="0" height="0" className="absolute">
+        <filter id="dd-wobble" x="-2%" y="-2%" width="104%" height="104%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="2" seed="3" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
       {/* desk surface */}
       <Layer depth={-10} sx={sx} sy={sy} className="absolute -inset-10">
         <div

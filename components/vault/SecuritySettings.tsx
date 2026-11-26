@@ -99,6 +99,33 @@ export function SecuritySettings() {
         </p>
       </Section>
 
+      <Section title="Sounds">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="accent-[var(--accent)]"
+            checked={vault.prefs.sounds}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, sounds: e.target.checked });
+              await vault.refreshDevice();
+            }}
+          />
+          page turns &amp; cover sounds
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="accent-[var(--accent)]"
+            checked={vault.prefs.penSounds}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, penSounds: e.target.checked });
+              await vault.refreshDevice();
+            }}
+          />
+          soft pen scratch while I type
+        </label>
+      </Section>
+
       <Section title="Diary passphrase">
         <ChangePassphrase />
       </Section>

@@ -25,7 +25,9 @@ import { Endpaper, PAGE_H, PAGE_W, PaperBack, PaperPage, type PageModel, type Si
 
 const W = PAGE_W;
 const H = PAGE_H;
-const EDGE = 90; // px from the outer edge that grabs the page
+const CORNER = 56; // corner square that grabs the page with a mouse (outside the writing area)
+const EDGE = 34; // outer margin strip: tap to turn, or drag
+const SWIPE = 24; // touch: horizontal travel before a swipe becomes a page turn
 const PEEL = 70; // hover zone around a corner
 
 type Slot = { kind: "page"; index: number } | { kind: "endpaper" } | { kind: "back" } | null;
@@ -60,6 +62,10 @@ export type BookProps = {
   disabled?: boolean;
   /** Hide the left half (the book is shut, only the cover shows). */
   hideLeft?: boolean;
+  /** Content drawn on a page (e.g. a read-only window into the writing). */
+  pageContent?: (index: number) => ReactNode;
+  /** Called when a turn (or hover-peel) starts and ends. */
+  onTurningChange?: (turning: boolean) => void;
 };
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -74,7 +80,7 @@ function bandGradient(boxW: number, boxH: number, fold: Vec, v: Vec, stops: [num
 }
 
 export const Book = forwardRef<BookHandle, BookProps>(function Book(
-  { pages, mode, scale, pos, onPosChange, reducedMotion, children, disabled, hideLeft },
+  { pages, mode, scale, pos, onPosChange, reducedMotion, children, disabled, hideLeft, pageContent, onTurningChange },
   ref,
 ) {
   const N = pages.length;
@@ -87,6 +93,8 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
   const P = useRef<Vec>({ x: 0, y: 0 });
   const anim = useRef<number | null>(null);
   const drag = useRef<{ start: Vec; P0: Vec; t: number; last: { p: Vec; t: number }[]; moved: boolean } | null>(null);
+  /** Touch that might become a swipe (we wait so taps still reach the editor). */
+  const maybeSwipe = useRef<{ start: Vec; id: number } | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
@@ -177,11 +185,12 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
   const begin = useCallback(
     (t: Turn, startP: Vec) => {
       if (anim.current) cancelAnimationFrame(anim.current);
+      if (!turnRef.current) onTurningChange?.(true);
       turnRef.current = t;
       P.current = startP;
       setTurn(t);
     },
-    [],
+    [onTurningChange],
   );
 
   // After the turn's elements mount, paint the first frame before the browser shows them.
@@ -196,8 +205,9 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
       drag.current = null;
       setTurn(null);
       if (t && completed && !t.peel) onPosChange(t.to);
+      onTurningChange?.(false);
     },
-    [onPosChange],
+    [onPosChange, onTurningChange],
   );
 
   /** Move the corner to `to`, then call done. Optional arc lifts the corner mid-way. */
@@ -275,29 +285,18 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
     return { x: (e.clientX - r.left) / scale - spineX, y: (e.clientY - r.top) / scale };
   };
 
-  const zone = (p: Vec, touch: boolean): "next" | "prev" | null => {
-    if (spread) {
-      if (p.x > W - EDGE || (touch && p.x > 0)) return "next";
-      if (p.x < -W + EDGE || (touch && p.x < 0)) return "prev";
-      return null;
-    }
-    if (p.x > W - EDGE || (touch && p.x > W * 0.5)) return "next";
-    if (p.x < EDGE || (touch && p.x <= W * 0.5)) return "prev";
+  /** Mouse: corners and the outer margin strip grab the page; the writing area is left alone. */
+  const mouseZone = (p: Vec): "next" | "prev" | null => {
+    const nearY = p.y < CORNER || p.y > H - CORNER;
+    const rightX = W;
+    const leftX = spread ? -W : 0;
+    if (p.x > rightX - EDGE || (nearY && p.x > rightX - CORNER)) return "next";
+    if (p.x < leftX + EDGE || (nearY && p.x < leftX + CORNER)) return "prev";
     return null;
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (disabled || e.button !== 0) return;
-    const p = toPage(e);
-    const touch = e.pointerType !== "mouse";
-    const peeling = turnRef.current?.peel;
-    let t = peeling ? turnRef.current : null;
-    if (!t) {
-      if (turnRef.current) return; // a turn is animating
-      const want = zone(p, touch);
-      if (!want) return;
-      t = plan(want, p.y < H / 2 ? "top" : "bottom");
-      if (!t) return;
+  const startDrag = (e: React.PointerEvent, t: Turn, p: Vec, fromPeel: boolean) => {
+    if (!fromPeel) {
       const C = cornerOf(W, H, t.geom, t.corner);
       begin(t, t.reverse ? targetOf(W, H, t.geom, t.corner) : C);
     } else {
@@ -305,12 +304,46 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
       setTurn(turnRef.current);
     }
     if (anim.current) cancelAnimationFrame(anim.current);
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic events */
+    }
     drag.current = { start: p, P0: { ...P.current }, t: performance.now(), last: [{ p, t: performance.now() }], moved: false };
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (disabled || e.button !== 0) return;
+    const p = toPage(e);
+    const cur = turnRef.current;
+    if (cur?.peel) return startDrag(e, cur, p, true);
+    if (cur) return; // a turn is animating
+    if (e.pointerType !== "mouse") {
+      maybeSwipe.current = { start: p, id: e.pointerId };
+      return;
+    }
+    const want = mouseZone(p);
+    if (!want) return;
+    const t = plan(want, p.y < H / 2 ? "top" : "bottom");
+    if (t) startDrag(e, t, p, false);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = toPage(e);
+    const sw = maybeSwipe.current;
+    if (sw && !drag.current) {
+      const dx = p.x - sw.start.x;
+      const dy = p.y - sw.start.y;
+      if (Math.abs(dy) > SWIPE * 1.5 && Math.abs(dy) > Math.abs(dx)) maybeSwipe.current = null; // vertical: not ours
+      else if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        maybeSwipe.current = null;
+        const t = plan(dx < 0 ? "next" : "prev", sw.start.y < H / 2 ? "top" : "bottom");
+        if (t) {
+          startDrag(e, t, sw.start, false);
+          window.getSelection()?.removeAllRanges();
+        }
+      }
+    }
     const d = drag.current;
     if (d) {
       const dx = p.x - d.start.x;
@@ -348,6 +381,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    maybeSwipe.current = null;
     const d = drag.current;
     const t = turnRef.current;
     if (!d || !t) return;
@@ -380,7 +414,11 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
     if (!slot) return null;
     if (slot.kind === "endpaper") return <Endpaper side={side} />;
     if (slot.kind === "back") return <PaperBack />;
-    return <PaperPage page={pages[slot.index]} side={side} />;
+    return (
+      <PaperPage page={pages[slot.index]} side={side}>
+        {pageContent?.(slot.index)}
+      </PaperPage>
+    );
   };
 
   // Static pages (what you see when nothing is turning).

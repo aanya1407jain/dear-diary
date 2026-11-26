@@ -154,3 +154,116 @@ body {
     clip-path: none !important;
   }
 }
+
+/* ───────── Writing: text flows page to page in CSS columns ─────────
+ * Widths/heights must match components/book/pages.tsx:
+ * CONTENT_W 344 · PAGE_W 440 (gap 96) · LINE_GAP 32 · 16 lines = 512. */
+.dd-flow {
+  width: 344px;
+  height: 512px;
+  column-width: 344px;
+  column-gap: 96px;
+  column-fill: auto;
+  orphans: 1;
+  widows: 1;
+  font-family: var(--hand-font), cursive;
+  font-size: 25px;
+  line-height: 32px;
+  color: var(--ink);
+  caret-color: var(--ink);
+  outline: none;
+  overflow-wrap: anywhere;
+  /* ink sits slightly into the paper */
+  text-shadow: 0 0 0.6px color-mix(in oklab, var(--ink) 70%, transparent);
+  /* nudge the baseline down onto the ruled line */
+  padding-top: 3px;
+  box-sizing: content-box;
+}
+.dd-flow p {
+  margin: 0;
+  min-height: 32px;
+}
+.dd-flow h2 {
+  margin: 0;
+  font-family: var(--heading-font), cursive;
+  font-weight: normal;
+  font-size: 29px;
+  line-height: 64px;
+  break-inside: avoid;
+  break-after: avoid;
+}
+.dd-flow .dateline {
+  height: 64px;
+  line-height: 64px;
+  font-family: var(--heading-font), cursive;
+  font-size: 19px;
+  color: color-mix(in oklab, var(--ink) 85%, transparent);
+  break-inside: avoid;
+  break-after: avoid;
+  user-select: none;
+  cursor: default;
+  white-space: nowrap;
+  transform: rotate(-1.2deg);
+  transform-origin: left center;
+}
+/* highlighter: uneven, translucent marker stroke */
+.dd-flow mark {
+  color: inherit;
+  background: linear-gradient(100deg, transparent 0 1.5%, rgba(255, 226, 90, 0.55) 3% 96%, transparent 98.5%);
+  border-radius: 4px 9px 6px 10px;
+  padding: 0 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* underline: a wobbly pen line */
+.dd-flow u {
+  text-decoration: underline wavy;
+  text-decoration-color: color-mix(in oklab, var(--ink) 65%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+/* strike-through: scribbled out */
+.dd-flow s {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+  text-decoration-color: color-mix(in oklab, var(--ink) 80%, transparent);
+  text-decoration-style: wavy;
+}
+
+/* Each new character settles like wet ink. */
+.ink-new {
+  animation: ink-settle 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes ink-settle {
+  0% {
+    opacity: 0.1;
+    filter: blur(1.6px);
+    text-shadow: 0 0 4px color-mix(in oklab, var(--ink) 55%, transparent);
+  }
+  55% {
+    opacity: 0.85;
+    filter: blur(0.35px);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    text-shadow: 0 0 0.6px color-mix(in oklab, var(--ink) 70%, transparent);
+  }
+}
+
+/* Hand-drawn waver (visual only: the DOM text stays clean for screen readers). */
+.dd-wobble {
+  filter: url(#dd-wobble);
+}
+.dd-plain .dd-flow {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 18px;
+}
+.dd-plain .dd-wobble {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-new {
+    animation: none;
+  }
+}

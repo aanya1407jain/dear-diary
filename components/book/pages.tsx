@@ -5,18 +5,30 @@ import { memo, type CSSProperties } from "react";
 /** Logical page size (A5 ratio). The whole book is scaled to fit the screen. */
 export const PAGE_W = 440;
 export const PAGE_H = 624;
-export const HEADER_H = 88; // date lives here; ruled lines start below
+export const HEADER_H = 88; // contents title area
 export const FOOTER_H = 48; // page number
+
+/**
+ * The writing area. Text lives in CSS columns exactly CONTENT_W wide, one
+ * per page, with the line height locked to the ruling (LINE_GAP). Page k's
+ * column sits at k * PAGE_W, so the gap between columns is the margins.
+ */
+export const CONTENT_TOP = 56;
+export const CONTENT_LEFT = 66;
+export const CONTENT_RIGHT = 30;
+export const CONTENT_W = PAGE_W - CONTENT_LEFT - CONTENT_RIGHT;
+export const LINE_GAP = 32;
+export const LINES_PER_PAGE = 16;
+export const CONTENT_H = LINE_GAP * LINES_PER_PAGE;
+/** First page index that holds writing (0 = front page, 1 = contents). */
+export const FIRST_WRITING_PAGE = 2;
 
 export type PageModel =
   | { kind: "front"; number: number }
   | { kind: "contents"; number: number }
-  | { kind: "entry"; number: number; date?: string };
+  | { kind: "entry"; number: number };
 
 export type Side = "left" | "right";
-
-const longDate = (iso: string) =>
-  new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
 
 /** Book shading near the spine so the page looks curved, not flat. */
 function gutter(side: Side): CSSProperties {
@@ -28,14 +40,14 @@ function gutter(side: Side): CSSProperties {
   };
 }
 
-function Ruling() {
+function Ruling({ top = CONTENT_TOP, height = CONTENT_H }: { top?: number; height?: number }) {
   return (
     <div
       aria-hidden
       className="absolute inset-x-0"
       style={{
-        top: HEADER_H,
-        bottom: FOOTER_H,
+        top,
+        height,
         backgroundImage: `linear-gradient(to right, transparent 54px, var(--margin) 54px, var(--margin) 55px, transparent 55px),
           repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--line-gap) - 1px), var(--rule) calc(var(--line-gap) - 1px), var(--rule) var(--line-gap))`,
       }}
@@ -43,7 +55,16 @@ function Ruling() {
   );
 }
 
-export const PaperPage = memo(function PaperPage({ page, side }: { page: PageModel; side: Side }) {
+export const PaperPage = memo(function PaperPage({
+  page,
+  side,
+  children,
+}: {
+  page: PageModel;
+  side: Side;
+  /** Writing shown on this page (a read-only window into the text flow). */
+  children?: React.ReactNode;
+}) {
   return (
     <div
       className="absolute inset-0 overflow-hidden text-ink"
@@ -56,13 +77,9 @@ export const PaperPage = memo(function PaperPage({ page, side }: { page: PageMod
       aria-label={`page ${page.number}`}
       role="group"
     >
-      {page.kind !== "front" && <Ruling />}
-
-      {page.kind === "entry" && page.date && (
-        <p className="absolute font-heading text-[19px] leading-none text-ink/85" style={{ top: 44, left: 62, rotate: "-1.2deg" }}>
-          {longDate(page.date)}
-        </p>
-      )}
+      {page.kind === "entry" && <Ruling />}
+      {page.kind === "contents" && <Ruling top={HEADER_H} height={CONTENT_TOP + CONTENT_H - HEADER_H} />}
+      {children}
 
       {page.kind === "contents" && (
         <p className="absolute font-heading text-[26px] text-ink/85" style={{ top: 34, left: 62 }}>

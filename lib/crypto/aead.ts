@@ -51,6 +51,29 @@ export async function openBytes(key: Uint8Array, sealed: Sealed, context: string
   }
 }
 
+/**
+ * Synchronous variants for moments that can't wait (e.g. saving the last
+ * keystrokes in the instant before the diary locks). libsodium must already
+ * be loaded, which it always is once the diary is unlocked.
+ */
+let loaded: Awaited<ReturnType<typeof getSodium>> | null = null;
+if (typeof window !== "undefined") void getSodium().then((s) => (loaded = s));
+export const sodiumReadySync = () => loaded !== null;
+
+export function sealJsonSync(key: Uint8Array, value: unknown, context: string): Sealed {
+  const s = loaded;
+  if (!s) throw new Error("SODIUM_NOT_READY");
+  const nonce = s.randombytes_buf(s.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
+  const c = s.crypto_aead_xchacha20poly1305_ietf_encrypt(
+    new TextEncoder().encode(JSON.stringify(value)),
+    ad(context),
+    null,
+    nonce,
+    key,
+  );
+  return { v: CRYPTO_VERSION, n: toBuffer(nonce), c: toBuffer(c) };
+}
+
 export async function sealJson(key: Uint8Array, value: unknown, context: string): Promise<Sealed> {
   return sealBytes(key, new TextEncoder().encode(JSON.stringify(value)), context);
 }

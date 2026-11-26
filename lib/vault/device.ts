@@ -32,9 +32,13 @@ export type Prefs = {
   autoLockMinutes: number;
   /** Lock as soon as the tab is hidden / app backgrounded. */
   lockOnHide: boolean;
+  /** Soft pen-scratch sound while typing. Off by default. */
+  penSounds: boolean;
+  /** Page / cover sounds. */
+  sounds: boolean;
 };
 
-export const DEFAULT_PREFS: Prefs = { autoLockMinutes: 2, lockOnHide: true };
+export const DEFAULT_PREFS: Prefs = { autoLockMinutes: 2, lockOnHide: true, penSounds: false, sounds: true };
 
 interface DeviceDB extends DBSchema {
   quicklock: { key: string; value: QuickLockRecord };

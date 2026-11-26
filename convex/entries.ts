@@ -3,16 +3,17 @@ import { mutation, query } from "./_generated/server";
 import { sealed } from "./schema";
 import { getOwned, requireUserId } from "./lib/owner";
 
-/** All pages of one diary, in order. The client decrypts them. */
+/** All entries of one diary, in order. The client decrypts them. */
 export const listByDiary = query({
   args: { diaryId: v.id("diaries") },
   handler: async (ctx, { diaryId }) => {
     const userId = await requireUserId(ctx);
     await getOwned(ctx, "diaries", diaryId, userId);
-    return ctx.db
-      .query("pages")
+    const rows = await ctx.db
+      .query("entries")
       .withIndex("by_diary_order", (q) => q.eq("diaryId", diaryId))
       .collect();
+    return rows.map(({ _id, orderKey, data, rev }) => ({ _id, orderKey, data, rev }));
   },
 });
 
@@ -21,7 +22,7 @@ export const create = mutation({
   handler: async (ctx, { diaryId, orderKey, data }) => {
     const userId = await requireUserId(ctx);
     await getOwned(ctx, "diaries", diaryId, userId);
-    return ctx.db.insert("pages", {
+    const id = await ctx.db.insert("entries", {
       userId,
       diaryId,
       orderKey,
@@ -29,43 +30,36 @@ export const create = mutation({
       rev: 1,
       updatedAt: Date.now(),
     });
+    return { id, rev: 1 };
   },
 });
 
 /**
- * Save a page. `baseRev` is the revision the device last saw; if the server
- * moved on (edited on another device), we return the server copy instead of
- * overwriting it, and the client resolves the conflict for that page.
+ * Save an entry. `baseRev` is the revision this device last saw. If another
+ * device saved in between, nothing is overwritten: we hand back the server
+ * copy and the client merges.
  */
 export const save = mutation({
-  args: {
-    id: v.id("pages"),
-    baseRev: v.number(),
-    data: sealed,
-    orderKey: v.optional(v.string()),
-  },
-  handler: async (ctx, { id, baseRev, data, orderKey }) => {
+  args: { id: v.id("entries"), baseRev: v.number(), data: sealed },
+  handler: async (ctx, { id, baseRev, data }) => {
     const userId = await requireUserId(ctx);
-    const doc = await getOwned(ctx, "pages", id, userId);
-    if (doc.rev !== baseRev) return { status: "conflict" as const, server: doc };
+    const doc = await getOwned(ctx, "entries", id, userId);
+    if (doc.rev !== baseRev) {
+      return { status: "conflict" as const, rev: doc.rev, data: doc.data };
+    }
     const rev = doc.rev + 1;
-    await ctx.db.patch("pages", id, {
-      data,
-      rev,
-      updatedAt: Date.now(),
-      ...(orderKey !== undefined ? { orderKey } : {}),
-    });
+    await ctx.db.patch("entries", id, { data, rev, updatedAt: Date.now() });
     return { status: "ok" as const, rev };
   },
 });
 
-/** Tear out / burn: permanent delete. */
+/** Tear out / burn (phase 7): permanent delete. */
 export const remove = mutation({
-  args: { id: v.id("pages") },
+  args: { id: v.id("entries") },
   handler: async (ctx, { id }) => {
     const userId = await requireUserId(ctx);
-    await getOwned(ctx, "pages", id, userId);
-    await ctx.db.delete("pages", id);
+    await getOwned(ctx, "entries", id, userId);
+    await ctx.db.delete("entries", id);
     return null;
   },
 });

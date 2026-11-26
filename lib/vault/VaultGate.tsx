@@ -26,8 +26,23 @@ export function VaultGate({ children }: { children: ReactNode }) {
           : null;
 
   useEffect(() => {
-    if (target) router.replace(target);
-  }, [target, router]);
+    if (!target) return;
+    // Remember which diary was open, so unlocking goes straight back to it
+    // (the path holds only an opaque id, never content).
+    if (target === "/unlock" && path.startsWith("/diary/")) {
+      try {
+        sessionStorage.setItem("dd-return", path);
+      } catch {}
+    }
+    let dest: string = target;
+    if (target === "/desk") {
+      try {
+        dest = sessionStorage.getItem("dd-return") ?? "/desk";
+        sessionStorage.removeItem("dd-return");
+      } catch {}
+    }
+    router.replace(dest);
+  }, [target, router, path]);
 
   const allowed =
     status === "unlocked" ||

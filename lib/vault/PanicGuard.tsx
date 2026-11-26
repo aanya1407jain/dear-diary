@@ -20,27 +20,29 @@ export function PanicGuard() {
   const cornerAt = useRef(0);
 
   useEffect(() => {
-    const hide = () => {
-      lock();
+    const hide = async () => {
+      // Vanish instantly, then give the last words a moment to reach the disk (encrypted).
+      document.documentElement.style.visibility = "hidden";
       document.title = "Notes";
+      await lock();
       window.location.replace(DECOY);
     };
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       const now = performance.now();
-      if (now - escAt.current < 600) hide();
+      if (now - escAt.current < 600) void hide();
       escAt.current = now;
     };
 
     const onPointer = (e: PointerEvent) => {
       const now = performance.now();
       taps.current = [...taps.current.filter((t) => now - t < 600), now];
-      if (taps.current.length >= 3) return hide();
+      if (taps.current.length >= 3) return void hide();
 
       const inCorner = e.clientX > window.innerWidth - CORNER && e.clientY < CORNER;
       if (inCorner) {
-        if (now - cornerAt.current < 400) return hide();
+        if (now - cornerAt.current < 400) return void hide();
         cornerAt.current = now;
       }
     };

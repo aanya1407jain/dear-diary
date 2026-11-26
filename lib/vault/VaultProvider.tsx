@@ -50,9 +50,17 @@ type VaultApi = {
   /** Recovery: unlock with 24 words and set a new passphrase in one go. */
   recover: (words: string[], newPassphrase: string) => Promise<void>;
   changePassphrase: (current: string, next: string) => Promise<boolean>;
-  lock: () => void;
+  /** Locks now; resolves once before-lock saves are on disk (max ~0.8 s). */
+  lock: () => Promise<void>;
   /** Use the master key without letting it escape into React state. */
   withMasterKey: <T>(fn: (key: Uint8Array) => Promise<T>) => Promise<T>;
+  /** Same, synchronously (throws if locked). */
+  withMasterKeySync: <T>(fn: (key: Uint8Array) => T) => T;
+  /**
+   * Run `fn` with the key right before every lock (e.g. to encrypt and stash
+   * unsaved words). Must be synchronous. Returns an unsubscribe function.
+   */
+  onBeforeLock: (fn: (key: Uint8Array) => void | Promise<unknown>) => () => void;
 };
 
 const VaultContext = createContext<VaultApi | null>(null);
@@ -99,11 +107,26 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setUnlocked(true);
   }, []);
 
+  const beforeLock = useRef(new Set<(key: Uint8Array) => void | Promise<unknown>>());
+
   const lock = useCallback(() => {
+    const key = keyRef.current;
+    const writes: Promise<unknown>[] = [];
+    if (key) {
+      for (const fn of beforeLock.current) {
+        try {
+          const r = fn(key);
+          if (r) writes.push(r.catch(() => {}));
+        } catch {
+          // never let a save hook stop the lock
+        }
+      }
+    }
     void wipe(keyRef.current);
     keyRef.current = null;
     pendingRef.current = null;
     setUnlocked(false);
+    return Promise.race([Promise.all(writes).then(() => {}), new Promise<void>((r) => setTimeout(r, 800))]);
   }, []);
 
   const status: VaultStatus = unlocked
@@ -195,6 +218,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       async withMasterKey(fn) {
         if (!keyRef.current) throw new Error("LOCKED");
         return fn(keyRef.current);
+      },
+
+      withMasterKeySync(fn) {
+        if (!keyRef.current) throw new Error("LOCKED");
+        return fn(keyRef.current);
+      },
+
+      onBeforeLock(fn) {
+        beforeLock.current.add(fn);
+        return () => {
+          beforeLock.current.delete(fn);
+        };
       },
     }),
     [status, userId, quickLock, prefs, refreshDevice, material, createMaterial, setPassphrase, adopt, lock],

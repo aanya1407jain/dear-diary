@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Book, type BookHandle } from "@/components/book/Book";
-import { CoverFront, Endpaper, PAGE_H, PAGE_W, type PageModel } from "@/components/book/pages";
+import { CoverFront, Endpaper, FIRST_WRITING_PAGE, PAGE_H, PAGE_W, type PageModel } from "@/components/book/pages";
+import { DiaryWriting, ReadOnlyColumn, type WritingHandle } from "@/components/editor/DiaryWriting";
 import { useDiaries } from "@/lib/diaries/useDiaries";
-import { playClick, playCreak } from "@/lib/sound/sfx";
+import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
+import { playClick, playCreak, playScratch, setSoundEnabled } from "@/lib/sound/sfx";
+import { useEntrySync, type Entry } from "@/lib/sync/useEntrySync";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { DeskScene } from "./DeskScene";
 
@@ -28,17 +31,26 @@ function useViewport() {
   return vp;
 }
 
-/** Placeholder pages until writing lands in phase 4. */
-function buildPages(): PageModel[] {
-  const today = new Date().toISOString();
+/** Front page, contents, then enough writing pages for the text plus some blank ones ahead. */
+function buildPages(writingPages: number): PageModel[] {
+  let n = Math.max(writingPages + 2, 22);
+  if ((FIRST_WRITING_PAGE + n) % 2) n++;
   const pages: PageModel[] = [
     { kind: "front", number: 1 },
     { kind: "contents", number: 2 },
-    { kind: "entry", number: 3, date: today },
   ];
-  for (let n = 4; n <= 24; n++) pages.push({ kind: "entry", number: n });
+  for (let i = 0; i < n; i++) pages.push({ kind: "entry", number: FIRST_WRITING_PAGE + 1 + i });
   return pages;
 }
+
+const STATUS_TEXT = {
+  writing: "writing…",
+  saving: "ink drying…",
+  saved: "ink dried ✓",
+  offline: "kept on this device ✓",
+  error: "couldn't sync, will retry",
+  idle: "",
+} as const;
 
 /**
  * Lives in the shared (room) layout, so moving between /desk and
@@ -61,7 +73,16 @@ export function DeskRoom() {
   // so rotating a tablet or resizing keeps you on the same page.
   const [pageIdx, setPageIdx] = useState(0);
   const bookRef = useRef<BookHandle>(null);
-  const pages = useMemo(() => buildPages(), []);
+  const writingRef = useRef<WritingHandle>(null);
+  const [writingPages, setWritingPages] = useState(1);
+  const pages = useMemo(() => buildPages(writingPages), [writingPages]);
+  const sync = useEntrySync(diary?.id);
+  const [turning, setTurning] = useState(false);
+  const [snapshot, setSnapshot] = useState("");
+  const [typing, setTyping] = useState(false);
+  const typingRef = useRef(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const openedAtEnd = useRef(false);
 
   const single = vp.w < 768;
   const mode = single ? "single" : "spread";
@@ -73,6 +94,80 @@ export function DeskRoom() {
   );
   const pos = single ? pageIdx : Math.ceil(pageIdx / 2);
   const setPos = (p: number) => setPageIdx(single ? p : p === 0 ? 0 : 2 * p - 1);
+  const visiblePages = single ? [pageIdx] : pos === 0 ? [0] : [2 * pos - 1, 2 * pos];
+  const showsWriting = visiblePages.some((p) => p >= FIRST_WRITING_PAGE);
+
+  // Save the last words synchronously right before the diary locks.
+  const { saveWithKey, subscribe } = sync;
+  useEffect(
+    () =>
+      vault.onBeforeLock((key) => {
+        const entries = writingRef.current?.entries();
+        return entries?.length ? saveWithKey(entries, key) : undefined;
+      }),
+    [vault, saveWithKey],
+  );
+
+  // Edits made on another device show up here (unless you're mid-sentence).
+  useEffect(
+    () =>
+      subscribe((remote: Entry[]) => {
+        const ed = writingRef.current?.editor();
+        if (!ed || typingRef.current) return;
+        const local = entriesFromDoc(ed.getJSON());
+        const known = new Set(remote.map((e) => e.uid));
+        const merged = withToday([...remote, ...local.filter((e) => !known.has(e.uid))]);
+        const head = ed.state.selection.head;
+        ed.chain()
+          .command(({ tr }) => {
+            tr.setMeta("allowDateline", true).setMeta("addToHistory", false);
+            return true;
+          })
+          .setContent(docFromEntries(merged), { emitUpdate: false })
+          .run();
+        ed.commands.setTextSelection(Math.min(head, ed.state.doc.content.size - 1));
+      }),
+    [subscribe],
+  );
+
+  const onCaretPage = useCallback(
+    (page: number) => {
+      if (turning) return;
+      const target = single ? page : Math.ceil(page / 2);
+      if (target === pos + 1) bookRef.current?.next();
+      else if (target === pos - 1) bookRef.current?.prev();
+      else setPageIdx(page);
+    },
+    [turning, single, pos],
+  );
+
+  const penSounds = vault.prefs.penSounds;
+  useEffect(() => setSoundEnabled(vault.prefs.sounds), [vault.prefs.sounds]);
+  const onType = useCallback(() => {
+    typingRef.current = true;
+    setTyping(true);
+    if (penSounds) playScratch();
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => {
+      typingRef.current = false;
+      setTyping(false);
+    }, 1400);
+  }, [penSounds]);
+
+  // When the diary opens, go straight to where you last wrote.
+  useEffect(() => {
+    if (phase !== "open") {
+      openedAtEnd.current = false;
+      return;
+    }
+    if (openedAtEnd.current || !sync.initial) return;
+    const t = setTimeout(() => {
+      openedAtEnd.current = true;
+      setPageIdx(FIRST_WRITING_PAGE + writingPages - 1);
+      if (!single) setTimeout(() => writingRef.current?.focusEnd(), 60);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [phase, sync.initial, writingPages, single]);
 
   // Browser back/forward between /desk and /diary/[id].
   useEffect(() => {
@@ -145,6 +240,9 @@ export function DeskRoom() {
               ← close
             </button>
             <div className="flex items-center gap-1 sm:gap-4">
+              <span className="hidden min-w-36 text-right text-base text-paper/50 sm:inline" aria-live="polite">
+                {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
+              </span>
               <button onClick={() => bookRef.current?.prev()} aria-label="Previous page" className="px-2 hover:text-paper">
                 ‹
               </button>
@@ -192,9 +290,28 @@ export function DeskRoom() {
             reducedMotion={reduce}
             disabled={phase !== "open"}
             hideLeft={phase !== "open"}
+            pageContent={(i) => (turning && snapshot ? <ReadOnlyColumn html={snapshot} pageIndex={i} /> : null)}
+            onTurningChange={(t) => {
+              if (t) setSnapshot(writingRef.current?.html() ?? "");
+              setTurning(t);
+            }}
           >
             {(spineX) => (
               <>
+                {phase === "open" && sync.initial && (
+                  <DiaryWriting
+                    ref={writingRef}
+                    initial={sync.initial}
+                    spineX={spineX}
+                    visiblePages={visiblePages}
+                    scale={scale}
+                    hidden={turning || !showsWriting}
+                    onChange={sync.save}
+                    onCaretPage={onCaretPage}
+                    onPageCount={setWritingPages}
+                    onType={onType}
+                  />
+                )}
                 <Cover
                   spineX={spineX}
                   angle={coverAngle}

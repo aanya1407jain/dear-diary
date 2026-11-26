@@ -121,3 +121,27 @@ export function playClick() {
   ping.start(t);
   ping.stop(t + 0.12);
 }
+
+let lastScratch = 0;
+/** A tiny pen-on-paper scratch for typing (opt-in). Rate-limited. */
+export function playScratch() {
+  const now = performance.now();
+  if (now - lastScratch < 45) return;
+  lastScratch = now;
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const dur = 0.05 + Math.random() * 0.04;
+  const src = noise(c, dur + 0.02);
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 3800 + Math.random() * 1800;
+  bp.Q.value = 2.5;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22 * volume, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
