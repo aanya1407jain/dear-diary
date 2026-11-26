@@ -3,6 +3,7 @@ import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/auth/server";
 
 /** Pages that need a signed-in account. */
 const PRIVATE_PREFIXES = [
+  "/create",
   "/desk",
   "/diary",
   "/setup",

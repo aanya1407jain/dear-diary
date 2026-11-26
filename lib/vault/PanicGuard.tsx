@@ -37,8 +37,16 @@ export function PanicGuard() {
 
     const onPointer = (e: PointerEvent) => {
       const now = performance.now();
-      taps.current = [...taps.current.filter((t) => now - t < 600), now];
-      if (taps.current.length >= 3) return void hide();
+      // Taps on buttons, keypads, fields or the writing don't count: typing a PIN
+      // quickly or triple-clicking a sentence must never trigger the panic hide.
+      const el = e.target as HTMLElement | null;
+      const busy = !!el?.closest("button, a, input, textarea, select, label, [contenteditable='true'], [role='toolbar']");
+      if (busy) {
+        taps.current = [];
+      } else {
+        taps.current = [...taps.current.filter((t) => now - t < 600), now];
+        if (taps.current.length >= 3) return void hide();
+      }
 
       const inCorner = e.clientX > window.innerWidth - CORNER && e.clientY < CORNER;
       if (inCorner) {

@@ -159,16 +159,16 @@ body {
  * Widths/heights must match components/book/pages.tsx:
  * CONTENT_W 344 · PAGE_W 440 (gap 96) · LINE_GAP 32 · 16 lines = 512. */
 .dd-flow {
-  width: 344px;
-  height: 512px;
-  column-width: 344px;
-  column-gap: 96px;
+  width: var(--flow-w, 344px);
+  height: var(--flow-h, 512px);
+  column-width: var(--flow-w, 344px);
+  column-gap: var(--flow-gap, 96px);
   column-fill: auto;
   orphans: 1;
   widows: 1;
   font-family: var(--hand-font), cursive;
-  font-size: 25px;
-  line-height: 32px;
+  font-size: var(--hand-size, 25px);
+  line-height: var(--line-gap);
   color: var(--ink);
   caret-color: var(--ink);
   outline: none;
@@ -181,20 +181,20 @@ body {
 }
 .dd-flow p {
   margin: 0;
-  min-height: 32px;
+  min-height: var(--line-gap);
 }
 .dd-flow h2 {
   margin: 0;
   font-family: var(--heading-font), cursive;
   font-weight: normal;
-  font-size: 29px;
-  line-height: 64px;
+  font-size: calc(var(--line-gap) * 0.9);
+  line-height: calc(var(--line-gap) * 2);
   break-inside: avoid;
   break-after: avoid;
 }
 .dd-flow .dateline {
-  height: 64px;
-  line-height: 64px;
+  height: calc(var(--line-gap) * 2);
+  line-height: calc(var(--line-gap) * 2);
   font-family: var(--heading-font), cursive;
   font-size: 19px;
   color: color-mix(in oklab, var(--ink) 85%, transparent);
@@ -228,6 +228,17 @@ body {
   text-decoration-thickness: 3px;
   text-decoration-color: color-mix(in oklab, var(--ink) 80%, transparent);
   text-decoration-style: wavy;
+}
+
+/* Gel-glitter ink: shimmering gradient clipped to the letters. */
+.ink-glitter .dd-flow {
+  background-image: linear-gradient(100deg, #8a4fd8, #e05fb8 30%, #6fa8ff 55%, #b36bff 80%, #e05fb8);
+  background-size: 300px 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  caret-color: #8a4fd8;
+  text-shadow: none;
 }
 
 /* Each new character settles like wet ink. */
@@ -266,4 +277,32 @@ body {
   .ink-new {
     animation: none;
   }
+}
+
+@keyframes holo {
+  from {
+    background-position: 0 0, 0% 30%;
+  }
+  to {
+    background-position: 0 0, 100% 70%;
+  }
+}
+
+/* fairy lights / stars twinkle, candle flicker */
+.dd-twinkle {
+  animation: dd-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes dd-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.dd-flicker {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: dd-flicker 1.6s ease-in-out infinite;
+}
+@keyframes dd-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); opacity: 1; }
+  30% { transform: scale(0.96, 1.05) skewX(2deg); opacity: 0.92; }
+  60% { transform: scale(1.03, 0.97) skewX(-2deg); opacity: 0.97; }
 }

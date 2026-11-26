@@ -57,7 +57,7 @@ export interface Theme {
   };
   scene: DeskScene;
   ribbon: string;
-  closure: "clasp" | "elastic" | "ribbon-tie" | "padlock";
+  closure: "clasp" | "elastic" | "ribbon" | "padlock";
   stickerPacks: string[];
   sounds: { open: string; turn: string; ambient?: string };
 }

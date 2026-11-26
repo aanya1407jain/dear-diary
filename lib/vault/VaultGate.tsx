@@ -29,9 +29,9 @@ export function VaultGate({ children }: { children: ReactNode }) {
     if (!target) return;
     // Remember which diary was open, so unlocking goes straight back to it
     // (the path holds only an opaque id, never content).
-    if (target === "/unlock" && path.startsWith("/diary/")) {
+    if (target === "/unlock" && /^\/(diary\/|create|settings)/.test(path)) {
       try {
-        sessionStorage.setItem("dd-return", path);
+        sessionStorage.setItem("dd-return", path + window.location.search);
       } catch {}
     }
     let dest: string = target;

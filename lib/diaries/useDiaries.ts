@@ -1,58 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
+import { generateKeyBetween } from "fractional-indexing";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { openJson, sealJson } from "@/lib/crypto/aead";
 import { useVault } from "@/lib/vault/VaultProvider";
-import type { ThemeId } from "@/themes";
+import { lookFromTheme, type DiaryLook } from "./look";
 
-/** Everything about a diary's look. Stored encrypted. */
-export type DiarySettings = {
-  title: string;
-  owner?: string;
-  theme: ThemeId;
-  size: "pocket" | "classic" | "journal";
-  createdAt: string; // ISO date, encrypted with the rest
+/** A diary's look + bookkeeping. Stored encrypted; the server sees none of it. */
+export type DiarySettings = DiaryLook & {
+  createdAt: string;
   lastPos?: number;
 };
 
-export type Diary = { id: Id<"diaries">; rev: number; settings: DiarySettings };
+export type Diary = { id: Id<"diaries">; rev: number; orderKey: string; settings: DiarySettings };
 
 const CTX = "diary";
 
-export const DEFAULT_DIARY: Omit<DiarySettings, "createdAt"> = {
-  title: "Dear Diary",
-  theme: "vintage-leather",
-  size: "classic",
-};
+/** Older records (phase 3) only had { title, theme, size }: fill in the rest from the theme. */
+function normalize(raw: Partial<DiarySettings>): DiarySettings {
+  const base = lookFromTheme(raw.theme ?? "vintage-leather");
+  return { ...base, ...raw, createdAt: raw.createdAt ?? new Date().toISOString() } as DiarySettings;
+}
 
-/** Decrypted list of the user's diaries. Creates a first diary if there's none. */
+/** The user's diaries, decrypted. `undefined` while loading. */
 export function useDiaries() {
   const vault = useVault();
   const rows = useQuery(api.diaries.list, vault.status === "unlocked" ? {} : "skip");
-  const create = useMutation(api.diaries.create);
   const [diaries, setDiaries] = useState<Diary[] | undefined>(undefined);
-  const creating = useRef(false);
 
   useEffect(() => {
     if (!rows) return;
     let cancelled = false;
     void (async () => {
-      if (rows.length === 0) {
-        if (creating.current) return;
-        creating.current = true;
-        const settings: DiarySettings = { ...DEFAULT_DIARY, createdAt: new Date().toISOString() };
-        const data = await vault.withMasterKey((k) => sealJson(k, settings, CTX));
-        await create({ orderKey: "a0", data });
-        return; // the query re-runs with the new row
-      }
       const out: Diary[] = [];
       for (const r of rows) {
         try {
-          const settings = await vault.withMasterKey((k) => openJson<DiarySettings>(k, r.data, CTX));
-          out.push({ id: r._id, rev: r.rev, settings });
+          const settings = await vault.withMasterKey((k) => openJson<Partial<DiarySettings>>(k, r.data, CTX));
+          out.push({ id: r._id, rev: r.rev, orderKey: r.orderKey, settings: normalize(settings) });
         } catch {
           // Unreadable row (wrong key / tampered): skip it rather than crash.
         }
@@ -62,7 +49,34 @@ export function useDiaries() {
     return () => {
       cancelled = true;
     };
-  }, [rows, vault, create]);
+  }, [rows, vault]);
 
   return diaries;
+}
+
+/** Create / update diaries (encrypting the settings first). */
+export function useDiaryActions() {
+  const vault = useVault();
+  const createMut = useMutation(api.diaries.create);
+  const updateMut = useMutation(api.diaries.update);
+
+  const create = useCallback(
+    async (look: DiaryLook, after: string | null) => {
+      const settings: DiarySettings = { ...look, createdAt: new Date().toISOString() };
+      const data = await vault.withMasterKey((k) => sealJson(k, settings, CTX));
+      return createMut({ orderKey: generateKeyBetween(after, null), data });
+    },
+    [vault, createMut],
+  );
+
+  const update = useCallback(
+    async (diary: Diary, patch: Partial<DiarySettings>) => {
+      const settings = { ...diary.settings, ...patch };
+      const data = await vault.withMasterKey((k) => sealJson(k, settings, CTX));
+      return updateMut({ id: diary.id, baseRev: diary.rev, data });
+    },
+    [vault, updateMut],
+  );
+
+  return { create, update };
 }

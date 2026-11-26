@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
+import type * as decorations from "../decorations.js";
 import type * as diaries from "../diaries.js";
 import type * as entries from "../entries.js";
 import type * as keyMaterial from "../keyMaterial.js";
@@ -22,7 +24,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  assets: typeof assets;
   auth: typeof auth;
+  decorations: typeof decorations;
   diaries: typeof diaries;
   entries: typeof entries;
   keyMaterial: typeof keyMaterial;

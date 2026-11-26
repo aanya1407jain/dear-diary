@@ -8,16 +8,8 @@ import { Dateline, DatelineGuard, InkSettle } from "@/lib/editor/extensions";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
 import { paginate, type Block } from "@/lib/paginate/paginate";
 import type { Entry } from "@/lib/sync/useEntrySync";
-import {
-  CONTENT_H,
-  CONTENT_LEFT,
-  CONTENT_TOP,
-  CONTENT_W,
-  FIRST_WRITING_PAGE,
-  LINE_GAP,
-  LINES_PER_PAGE,
-  PAGE_W,
-} from "@/components/book/pages";
+import { FIRST_WRITING_PAGE } from "@/components/book/pages";
+import { useGeometry, type Geometry } from "@/lib/book/geometry";
 import { FormatBubble } from "./FormatBubble";
 
 export type WritingHandle = {
@@ -44,7 +36,7 @@ export type WritingProps = {
 };
 
 /** Top-level blocks → lines, for paginate(). Uses the live column layout. */
-function measureBlocks(root: HTMLElement, scale: number): Block[] {
+function measureBlocks(root: HTMLElement, scale: number, lineGap: number): Block[] {
   const blocks: Block[] = [];
   for (const el of Array.from(root.children) as HTMLElement[]) {
     let h = 0;
@@ -52,7 +44,7 @@ function measureBlocks(root: HTMLElement, scale: number): Block[] {
     const isDate = el.classList.contains("dateline");
     const isHeading = el.tagName === "H2";
     blocks.push({
-      lines: Math.max(1, Math.round(h / LINE_GAP)),
+      lines: Math.max(1, Math.round(h / lineGap)),
       keepTogether: isDate || isHeading,
       keepWithNext: isDate || isHeading,
     });
@@ -69,6 +61,9 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
   { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onPageCount, onType },
   ref,
 ) {
+  const g = useGeometry();
+  const geoRef = useRef<Geometry>(g);
+  geoRef.current = g;
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const measureTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const visibleRef = useRef(visiblePages);
@@ -85,7 +80,8 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       const at = editor.view.coordsAtPos(editor.state.selection.head);
       const box = dom.getBoundingClientRect();
       const x = (at.left - box.left) / scaleRef.current;
-      const col = Math.max(0, Math.floor((x + (PAGE_W - CONTENT_W) / 2) / PAGE_W));
+      const { W, contentW } = geoRef.current;
+      const col = Math.max(0, Math.floor((x + (W - contentW) / 2) / W));
       const page = FIRST_WRITING_PAGE + col;
       if (!visibleRef.current.includes(page)) cbs.current.onCaretPage(page);
     } catch {
@@ -96,7 +92,8 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
   const measure = useCallback((editor: Editor) => {
     clearTimeout(measureTimer.current);
     measureTimer.current = setTimeout(() => {
-      const layout = paginate(measureBlocks(editor.view.dom as HTMLElement, scaleRef.current), LINES_PER_PAGE);
+      const geo = geoRef.current;
+      const layout = paginate(measureBlocks(editor.view.dom as HTMLElement, scaleRef.current, geo.lineGap), geo.lines);
       cbs.current.onPageCount(layout.pageCount);
     }, 120);
   }, []);
@@ -171,20 +168,20 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
   const firstVisible = Math.min(...visiblePages);
   const firstCol = firstVisible - FIRST_WRITING_PAGE;
   const firstPageLeft = visiblePages.length === 2 ? 0 : spineX; // spread: left page at x=0
-  const flowLeft = firstPageLeft + CONTENT_LEFT - firstCol * PAGE_W;
+  const flowLeft = firstPageLeft + g.contentLeft - firstCol * g.W;
 
   // Clip to the visible pages' writing areas (spread: both pages).
   const clipLeft = firstPageLeft;
-  const clipWidth = visiblePages.length * PAGE_W;
+  const clipWidth = visiblePages.length * g.W;
 
   return (
     <div
       className="absolute dd-wobble"
       style={{
         left: clipLeft,
-        top: CONTENT_TOP,
+        top: g.contentTop,
         width: clipWidth,
-        height: CONTENT_H + 8,
+        height: g.contentH + 8,
         overflow: "clip",
         opacity: hidden ? 0 : 1,
         pointerEvents: hidden ? "none" : "auto",
@@ -205,11 +202,12 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
 
 /** A frozen copy of the text, showing one page's column. Used on pages that are mid-turn. */
 export const ReadOnlyColumn = memo(function ReadOnlyColumn({ html, pageIndex }: { html: string; pageIndex: number }) {
+  const g = useGeometry();
   const col = pageIndex - FIRST_WRITING_PAGE;
   if (col < 0) return null;
   return (
-    <div className="absolute dd-wobble" style={{ left: CONTENT_LEFT, top: CONTENT_TOP, width: CONTENT_W, height: CONTENT_H + 8, overflow: "clip" }}>
-      <div className="absolute top-0" style={{ left: -col * PAGE_W }}>
+    <div className="absolute dd-wobble" style={{ left: g.contentLeft, top: g.contentTop, width: g.contentW, height: g.contentH + 8, overflow: "clip" }}>
+      <div className="absolute top-0" style={{ left: -col * g.W }}>
         <div className="dd-flow" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     </div>

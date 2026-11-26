@@ -54,7 +54,7 @@ const pastelDream: Theme = {
   fonts: { hand: "neat", heading: "messy" },
   scene: "bedsheet",
   ribbon: "#f7a8c8",
-  closure: "ribbon-tie",
+  closure: "ribbon",
   stickerPacks: ["bows", "clouds", "hearts"],
   sounds: { open: "soft-rustle", turn: "paper-turn-soft" },
 };
@@ -166,7 +166,7 @@ const scrapbookKraft: Theme = {
   fonts: { hand: "typewriter", heading: "marker" },
   scene: "craft-table",
   ribbon: "#c9b48f",
-  closure: "ribbon-tie",
+  closure: "ribbon",
   stickerPacks: ["cats", "cherries", "stars"],
   sounds: { open: "paper-rustle", turn: "paper-turn" },
 };

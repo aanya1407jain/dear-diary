@@ -21,10 +21,8 @@ import {
   type Vec,
 } from "@/lib/book/fold";
 import { playPageTurn } from "@/lib/sound/sfx";
-import { Endpaper, PAGE_H, PAGE_W, PaperBack, PaperPage, type PageModel, type Side } from "./pages";
-
-const W = PAGE_W;
-const H = PAGE_H;
+import { useGeometry } from "@/lib/book/geometry";
+import { Endpaper, PaperBack, PaperPage, type PageModel, type Side } from "./pages";
 const CORNER = 56; // corner square that grabs the page with a mouse (outside the writing area)
 const EDGE = 34; // outer margin strip: tap to turn, or drag
 const SWIPE = 24; // touch: horizontal travel before a swipe becomes a page turn
@@ -83,6 +81,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
   { pages, mode, scale, pos, onPosChange, reducedMotion, children, disabled, hideLeft, pageContent, onTurningChange },
   ref,
 ) {
+  const { W, H } = useGeometry();
   const N = pages.length;
   const spread = mode === "spread";
   const spineX = spread ? W : 0;
@@ -180,7 +179,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
         [W * 1.2, "rgba(40,20,0,.02)"],
       ]);
     }
-  }, []);
+  }, [W, H]);
 
   const begin = useCallback(
     (t: Turn, startP: Vec) => {
@@ -250,7 +249,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
         animateTo(t.reverse ? C : T, 620, () => finish(true), H * 0.16, easeInOut),
       );
     },
-    [disabled, plan, reducedMotion, onPosChange, begin, animateTo, finish],
+    [disabled, plan, reducedMotion, onPosChange, begin, animateTo, finish, W, H],
   );
 
   useImperativeHandle(
@@ -512,6 +511,7 @@ export const Book = forwardRef<BookHandle, BookProps>(function Book(
 
 /** Stacked page edges peeking out under the open pages. */
 function PageStack({ side, left, amount }: { side: Side; left: number; amount: number }) {
+  const { W, H } = useGeometry();
   const depth = Math.round(2 + amount * 7);
   const shadows = Array.from({ length: depth }, (_, i) => {
     const o = i + 1;

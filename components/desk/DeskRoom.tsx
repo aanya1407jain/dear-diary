@@ -4,24 +4,65 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
+import { DecorView } from "@/components/decor/DecorView";
+import { clearPhotoCache } from "@/lib/decor/assets";
+import { pageKeyFor, type DecorEl } from "@/lib/decor/types";
+import { useDecorations } from "@/lib/decor/useDecorations";
 import { Book, type BookHandle } from "@/components/book/Book";
-import { CoverFront, Endpaper, FIRST_WRITING_PAGE, PAGE_H, PAGE_W, type PageModel } from "@/components/book/pages";
-import { DiaryWriting, ReadOnlyColumn, type WritingHandle } from "@/components/editor/DiaryWriting";
-import { useDiaries } from "@/lib/diaries/useDiaries";
+import {
+  CoverFront,
+  Endpaper,
+  FIRST_WRITING_PAGE,
+  PaperPage,
+  PaperStyleProvider,
+  type PageModel,
+} from "@/components/book/pages";
+
+// Konva needs the browser; load the decorator only when it's opened.
+const Decorator = dynamic(
+  () => import("@/components/decor/Decorator").then((m) => m.Decorator),
+  { ssr: false },
+);
+import { ClosureView } from "@/components/book/closures";
+import { GeometryProvider, useGeometry } from "@/lib/book/geometry";
+import { resolveLook, type ResolvedLook } from "@/lib/diaries/look";
+import {
+  DiaryWriting,
+  ReadOnlyColumn,
+  type WritingHandle,
+} from "@/components/editor/DiaryWriting";
+import { useDiaries, type Diary } from "@/lib/diaries/useDiaries";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
-import { playClick, playCreak, playScratch, setSoundEnabled } from "@/lib/sound/sfx";
+import {
+  playClick,
+  playCreak,
+  playScratch,
+  setSoundEnabled,
+} from "@/lib/sound/sfx";
 import { useEntrySync, type Entry } from "@/lib/sync/useEntrySync";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { DeskScene } from "./DeskScene";
 
 type Phase = "closed" | "lifted" | "unclasped" | "opening" | "open" | "closing";
 
-const W = PAGE_W;
-const H = PAGE_H;
 const OPEN_MS = 1150;
+const CURRENT_KEY = "dd-current-diary";
+
+export function rememberCurrentDiary(id: string) {
+  try {
+    localStorage.setItem(CURRENT_KEY, id);
+  } catch {}
+}
 
 function useViewport() {
-  const [vp, setVp] = useState({ w: 1280, h: 800 });
+  // Read the real size on the very first render (this only renders in the browser,
+  // after unlock), so the book never starts at a wrong size and animates from it.
+  const [vp, setVp] = useState(() =>
+    typeof window === "undefined"
+      ? { w: 1280, h: 800 }
+      : { w: window.innerWidth, h: window.innerHeight },
+  );
   useEffect(() => {
     const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     on();
@@ -39,7 +80,8 @@ function buildPages(writingPages: number): PageModel[] {
     { kind: "front", number: 1 },
     { kind: "contents", number: 2 },
   ];
-  for (let i = 0; i < n; i++) pages.push({ kind: "entry", number: FIRST_WRITING_PAGE + 1 + i });
+  for (let i = 0; i < n; i++)
+    pages.push({ kind: "entry", number: FIRST_WRITING_PAGE + 1 + i });
   return pages;
 }
 
@@ -57,16 +99,79 @@ const STATUS_TEXT = {
  * /diary/[id] never remounts the scene: the cover animation is continuous.
  */
 export function DeskRoom() {
-  const vault = useVault();
   const diaries = useDiaries();
-  const path = usePathname();
   const params = useParams<{ id?: string }>();
+  const router = useRouter();
+
+  let current: string | null = null;
+  try {
+    current =
+      typeof window !== "undefined" ? localStorage.getItem(CURRENT_KEY) : null;
+  } catch {}
+  const diary =
+    diaries?.find((d) => d.id === params.id) ??
+    diaries?.find((d) => d.id === current) ??
+    diaries?.[diaries.length - 1];
+  const resolved = useMemo(
+    () => (diary ? resolveLook(diary.settings) : null),
+    [diary],
+  );
+
+  // No diary yet: make one.
+  useEffect(() => {
+    if (diaries && diaries.length === 0) router.replace("/create");
+  }, [diaries, router]);
+
+  if (!diary || !resolved) {
+    return (
+      <DeskScene>
+        <div className="grid h-full place-items-center">
+          <p className="font-hand text-2xl text-paper/50">
+            finding your diary…
+          </p>
+        </div>
+      </DeskScene>
+    );
+  }
+
+  const g = resolved.geometry;
+  return (
+    <div
+      style={resolved.vars}
+      className={resolved.look.ink === "glitter" ? "ink-glitter" : undefined}
+    >
+      <GeometryProvider value={g}>
+        <PaperStyleProvider
+          value={{ paper: resolved.look.paper, edge: resolved.look.edge }}
+        >
+          <Room
+            key={`${diary.id}-${g.size}-${g.lineGap}`}
+            diary={diary}
+            resolved={resolved}
+          />
+        </PaperStyleProvider>
+      </GeometryProvider>
+    </div>
+  );
+}
+
+function Room({ diary, resolved }: { diary: Diary; resolved: ResolvedLook }) {
+  const vault = useVault();
+  const path = usePathname();
   const router = useRouter();
   const reduce = useReducedMotion() ?? false;
   const vp = useViewport();
+  const { W, H } = useGeometry();
 
   const routeOpen = path.startsWith("/diary/");
-  const diary = diaries?.find((d) => d.id === params.id) ?? diaries?.[0];
+  useEffect(() => rememberCurrentDiary(diary.id), [diary.id]);
+  const decor = useDecorations(diary.id);
+  /** Page being decorated, with a frozen copy of its writing to show underneath. */
+  const [decorating, setDecorating] = useState<{
+    page: number;
+    html: string;
+  } | null>(null);
+  useEffect(() => vault.onBeforeLock(() => clearPhotoCache()), [vault]);
 
   const [phase, setPhase] = useState<Phase>(routeOpen ? "open" : "closed");
   // The page you're on (index into pages). Spread/single positions derive from it,
@@ -81,7 +186,9 @@ export function DeskRoom() {
   const [snapshot, setSnapshot] = useState("");
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
-  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const openedAtEnd = useRef(false);
 
   const single = vp.w < 768;
@@ -93,8 +200,13 @@ export function DeskRoom() {
     1.35,
   );
   const pos = single ? pageIdx : Math.ceil(pageIdx / 2);
-  const setPos = (p: number) => setPageIdx(single ? p : p === 0 ? 0 : 2 * p - 1);
-  const visiblePages = single ? [pageIdx] : pos === 0 ? [0] : [2 * pos - 1, 2 * pos];
+  const setPos = (p: number) =>
+    setPageIdx(single ? p : p === 0 ? 0 : 2 * p - 1);
+  const visiblePages = single
+    ? [pageIdx]
+    : pos === 0
+      ? [0]
+      : [2 * pos - 1, 2 * pos];
   const showsWriting = visiblePages.some((p) => p >= FIRST_WRITING_PAGE);
 
   // Save the last words synchronously right before the diary locks.
@@ -116,7 +228,10 @@ export function DeskRoom() {
         if (!ed || typingRef.current) return;
         const local = entriesFromDoc(ed.getJSON());
         const known = new Set(remote.map((e) => e.uid));
-        const merged = withToday([...remote, ...local.filter((e) => !known.has(e.uid))]);
+        const merged = withToday([
+          ...remote,
+          ...local.filter((e) => !known.has(e.uid)),
+        ]);
         const head = ed.state.selection.head;
         ed.chain()
           .command(({ tr }) => {
@@ -125,7 +240,9 @@ export function DeskRoom() {
           })
           .setContent(docFromEntries(merged), { emitUpdate: false })
           .run();
-        ed.commands.setTextSelection(Math.min(head, ed.state.doc.content.size - 1));
+        ed.commands.setTextSelection(
+          Math.min(head, ed.state.doc.content.size - 1),
+        );
       }),
     [subscribe],
   );
@@ -171,32 +288,43 @@ export function DeskRoom() {
 
   // Browser back/forward between /desk and /diary/[id].
   useEffect(() => {
+    // Syncing with the URL (browser back/forward), so setting state here is intended.
+    const next =
+      routeOpen && (phase === "closed" || phase === "lifted") ? "open" : !routeOpen && phase === "open" ? "closing" : null;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (routeOpen && (phase === "closed" || phase === "lifted")) setPhase("open");
-    if (!routeOpen && phase === "open") setPhase("closing");
+    if (next) setPhase(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeOpen]);
 
   useEffect(() => {
     if (phase === "unclasped") {
-      const t = setTimeout(() => {
-        playCreak();
-        setPhase("opening");
-      }, reduce ? 0 : 260);
+      const t = setTimeout(
+        () => {
+          playCreak();
+          setPhase("opening");
+        },
+        reduce ? 0 : 260,
+      );
       return () => clearTimeout(t);
     }
     if (phase === "opening") {
-      const t = setTimeout(() => {
-        setPhase("open");
-        if (diary) router.push(`/diary/${diary.id}`);
-      }, reduce ? 50 : OPEN_MS);
+      const t = setTimeout(
+        () => {
+          setPhase("open");
+          if (diary) router.push(`/diary/${diary.id}`);
+        },
+        reduce ? 50 : OPEN_MS,
+      );
       return () => clearTimeout(t);
     }
     if (phase === "closing") {
-      const t = setTimeout(() => {
-        setPhase("closed");
-        setPageIdx(0);
-      }, reduce ? 50 : OPEN_MS);
+      const t = setTimeout(
+        () => {
+          setPhase("closed");
+          setPageIdx(0);
+        },
+        reduce ? 50 : OPEN_MS,
+      );
       return () => clearTimeout(t);
     }
   }, [phase, reduce, diary, router]);
@@ -215,18 +343,15 @@ export function DeskRoom() {
   // Closed (spread): slide left so the cover, not the spine, is centred.
   const shiftX = single ? 0 : isOpenish ? 0 : -W / 2;
 
-  if (!diary) {
-    return (
-      <DeskScene>
-        <div className="grid h-full place-items-center">
-          <p className="font-hand text-2xl text-paper/50">finding your diary…</p>
-        </div>
-      </DeskScene>
-    );
-  }
+  const closureHint = {
+    clasp: "slide the clasp to open →",
+    elastic: "slide the elastic off →",
+    ribbon: "untie the ribbon →",
+    padlock: "tap the little padlock",
+  }[resolved.look.closure];
 
   return (
-    <DeskScene dim={phase === "open"}>
+    <DeskScene dim={phase === "open"} scene={resolved.scene}>
       {/* chrome */}
       <AnimatePresence>
         {phase === "open" && (
@@ -240,17 +365,46 @@ export function DeskRoom() {
               ← close
             </button>
             <div className="flex items-center gap-1 sm:gap-4">
-              <span className="hidden min-w-36 text-right text-base text-paper/50 sm:inline" aria-live="polite">
+              <span
+                className="hidden min-w-36 text-right text-base text-paper/50 sm:inline"
+                aria-live="polite"
+              >
                 {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
               </span>
-              <button onClick={() => bookRef.current?.prev()} aria-label="Previous page" className="px-2 hover:text-paper">
+              <button
+                onClick={() => bookRef.current?.prev()}
+                aria-label="Previous page"
+                className="px-2 hover:text-paper"
+              >
                 ‹
               </button>
-              <button onClick={() => bookRef.current?.next()} aria-label="Next page" className="px-2 hover:text-paper">
+              <button
+                onClick={() => bookRef.current?.next()}
+                aria-label="Next page"
+                className="px-2 hover:text-paper"
+              >
                 ›
               </button>
             </div>
             <div className="flex items-center gap-3 sm:gap-4">
+              <button
+                onClick={() =>
+                  setDecorating({
+                    page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
+                    html: writingRef.current?.html() ?? "",
+                  })
+                }
+                className="hover:text-paper"
+                aria-label="Decorate this page"
+              >
+                ✿<span className="hidden sm:inline"> decorate</span>
+              </button>
+              <Link
+                href={`/create?edit=${diary.id}`}
+                className="hidden hover:text-paper sm:inline"
+              >
+                customise
+              </Link>
               <Link href="/settings" className="hover:text-paper">
                 settings
               </Link>
@@ -263,73 +417,127 @@ export function DeskRoom() {
       </AnimatePresence>
 
       {(phase === "closed" || phase === "lifted") && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70" aria-live="polite">
-          {phase === "closed" ? "tap your diary" : "slide the clasp to open →"}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70"
+          aria-live="polite"
+        >
+          {phase === "closed" ? "tap your diary" : closureHint}
         </div>
       )}
 
-      <div className="absolute inset-0 grid place-items-center" style={{ perspective: 2200 }}>
-        <motion.div
-          initial={false}
-          animate={{
-            x: shiftX * scale,
-            y: phase === "lifted" || phase === "unclasped" ? -12 : 0,
-            rotate: phase === "closed" ? -3.5 : 0,
-            scale: phase === "lifted" || phase === "unclasped" ? scale * 1.03 : scale,
+      <div
+        className="absolute inset-0 grid place-items-center"
+        style={{ perspective: 2200 }}
+      >
+        {/* Fit-to-screen scale + centring: plain CSS (always applied, even on the first frame). */}
+        <div
+          style={{
+            position: "absolute",
+            left: `calc(50% - ${stageW / 2}px + ${shiftX * scale}px)`,
+            top: `calc(50% - ${H / 2}px)`,
+            width: stageW,
+            height: H,
+            transform: `scale(${scale})`,
+            transformOrigin: "center",
+            transition: reduce
+              ? undefined
+              : "left 1s cubic-bezier(.45,.05,.25,1), transform .4s ease",
           }}
-          transition={{ type: "spring", stiffness: 90, damping: 18, mass: 1 }}
-          style={{ width: stageW, height: H, transformOrigin: "center" }}
         >
-          <Book
-            ref={bookRef}
-            pages={pages}
-            mode={mode}
-            scale={scale}
-            pos={pos}
-            onPosChange={setPos}
-            reducedMotion={reduce}
-            disabled={phase !== "open"}
-            hideLeft={phase !== "open"}
-            pageContent={(i) => (turning && snapshot ? <ReadOnlyColumn html={snapshot} pageIndex={i} /> : null)}
-            onTurningChange={(t) => {
-              if (t) setSnapshot(writingRef.current?.html() ?? "");
-              setTurning(t);
+          {/* The little lift / tilt when you pick the diary up. */}
+          <motion.div
+            initial={false}
+            animate={{
+              y: phase === "lifted" || phase === "unclasped" ? -12 / scale : 0,
+              rotate: phase === "closed" ? -3.5 : 0,
+              scale: phase === "lifted" || phase === "unclasped" ? 1.03 : 1,
             }}
+            transition={{ type: "spring", stiffness: 90, damping: 18, mass: 1 }}
+            style={{ width: stageW, height: H, transformOrigin: "center" }}
           >
-            {(spineX) => (
-              <>
-                {phase === "open" && sync.initial && (
-                  <DiaryWriting
-                    ref={writingRef}
-                    initial={sync.initial}
+            <Book
+              ref={bookRef}
+              pages={pages}
+              mode={mode}
+              scale={scale}
+              pos={pos}
+              onPosChange={setPos}
+              reducedMotion={reduce}
+              disabled={phase !== "open" || decorating !== null}
+              hideLeft={phase !== "open"}
+              pageContent={(i) => {
+                const els = decor.pages[pageKeyFor(i)]?.elements;
+                const text = turning && snapshot && i >= FIRST_WRITING_PAGE;
+                if (!els?.length && !text) return null;
+                return (
+                  <>
+                    {els?.length ? <DecorView elements={els} /> : null}
+                    {text ? (
+                      <ReadOnlyColumn html={snapshot} pageIndex={i} />
+                    ) : null}
+                  </>
+                );
+              }}
+              onTurningChange={(t) => {
+                if (t) setSnapshot(writingRef.current?.html() ?? "");
+                setTurning(t);
+              }}
+            >
+              {(spineX) => (
+                <>
+                  {phase === "open" && sync.initial && (
+                    <DiaryWriting
+                      ref={writingRef}
+                      initial={sync.initial}
+                      spineX={spineX}
+                      visiblePages={visiblePages}
+                      scale={scale}
+                      hidden={turning || !showsWriting}
+                      onChange={sync.save}
+                      onCaretPage={onCaretPage}
+                      onPageCount={setWritingPages}
+                      onType={onType}
+                    />
+                  )}
+                  <Cover
                     spineX={spineX}
-                    visiblePages={visiblePages}
-                    scale={scale}
-                    hidden={turning || !showsWriting}
-                    onChange={sync.save}
-                    onCaretPage={onCaretPage}
-                    onPageCount={setWritingPages}
-                    onType={onType}
+                    angle={coverAngle}
+                    phase={phase}
+                    single={single}
+                    resolved={resolved}
+                    reduce={reduce}
+                    onLift={() => setPhase("lifted")}
+                    onUnclasp={() => {
+                      playClick();
+                      setPhase("unclasped");
+                    }}
                   />
-                )}
-                <Cover
-                  spineX={spineX}
-                  angle={coverAngle}
-                  phase={phase}
-                  single={single}
-                  title={diary.settings.title}
-                  reduce={reduce}
-                  onLift={() => setPhase("lifted")}
-                  onUnclasp={() => {
-                    playClick();
-                    setPhase("unclasped");
-                  }}
-                />
-              </>
-            )}
-          </Book>
-        </motion.div>
+                </>
+              )}
+            </Book>
+          </motion.div>
+        </div>
       </div>
+      {decorating && pages[decorating.page] && (
+        <Decorator
+          initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
+          owner={resolved.look.owner}
+          background={
+            <PaperPage page={pages[decorating.page]} side="right">
+              {decorating.page >= FIRST_WRITING_PAGE ? (
+                <ReadOnlyColumn
+                  html={decorating.html}
+                  pageIndex={decorating.page}
+                />
+              ) : null}
+            </PaperPage>
+          }
+          onSave={(els: DecorEl[]) =>
+            decor.save(pageKeyFor(decorating.page), els)
+          }
+          onClose={() => setDecorating(null)}
+        />
+      )}
     </DeskScene>
   );
 }
@@ -339,7 +547,7 @@ function Cover({
   angle,
   phase,
   single,
-  title,
+  resolved,
   reduce,
   onLift,
   onUnclasp,
@@ -348,11 +556,13 @@ function Cover({
   angle: number;
   phase: Phase;
   single: boolean;
-  title: string;
+  resolved: ResolvedLook;
   reduce: boolean;
   onLift: () => void;
   onUnclasp: () => void;
 }) {
+  const { W, H } = useGeometry();
+  const { look } = resolved;
   const shut = phase === "closed" || phase === "lifted";
   // Once open, the book itself draws the endpaper; the cover just waits (hidden) to close again.
   const parked = phase === "open";
@@ -370,8 +580,23 @@ function Cover({
         pointerEvents: parked ? "none" : "auto",
       }}
       initial={false}
-      animate={{ rotateY: angle, opacity: single && (phase === "opening" || phase === "closing") ? [1, 1, 0.9] : 1 }}
-      transition={reduce ? { duration: 0.2 } : { rotateY: { duration: OPEN_MS / 1000, ease: [0.45, 0.05, 0.25, 1] } }}
+      animate={{
+        rotateY: angle,
+        opacity:
+          single && (phase === "opening" || phase === "closing")
+            ? [1, 1, 0.9]
+            : 1,
+      }}
+      transition={
+        reduce
+          ? { duration: 0.2 }
+          : {
+              rotateY: {
+                duration: OPEN_MS / 1000,
+                ease: [0.45, 0.05, 0.25, 1],
+              },
+            }
+      }
     >
       {/* front face */}
       <button
@@ -380,19 +605,39 @@ function Cover({
         disabled={!shut}
         onClick={() => phase === "closed" && onLift()}
         className="absolute inset-0 cursor-pointer"
-        style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
+        style={{
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
       >
-        <CoverFront title={title} />
+        <CoverFront
+          title={look.title}
+          owner={look.owner}
+          style={look.cover}
+          foil={look.foil}
+        />
         {/* lift shadow */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 -z-10 rounded-r-[14px] transition-shadow duration-500"
-          style={{ boxShadow: phase === "lifted" ? "0 40px 70px -10px rgba(0,0,0,.7)" : "0 18px 30px -8px rgba(0,0,0,.6)" }}
+          style={{
+            boxShadow:
+              phase === "lifted"
+                ? "0 40px 70px -10px rgba(0,0,0,.7)"
+                : "0 18px 30px -8px rgba(0,0,0,.6)",
+          }}
         />
       </button>
 
       {/* back face: endpaper */}
-      <div className="absolute inset-0" style={{ transform: "rotateY(180deg)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
+      <div
+        className="absolute inset-0"
+        style={{
+          transform: "rotateY(180deg)",
+          backfaceVisibility: "hidden",
+          WebkitBackfaceVisibility: "hidden",
+        }}
+      >
         <Endpaper side="left" />
       </div>
 
@@ -400,57 +645,24 @@ function Cover({
       <div
         aria-hidden
         className="absolute"
-        style={{ left: W * 0.62, top: H - 6, width: 14, height: 46, background: "var(--ribbon)", clipPath: "polygon(0 0,100% 0,100% 100%,50% 82%,0 100%)", backfaceVisibility: "hidden", transform: "translateZ(-1px)" }}
+        style={{
+          left: W * 0.62,
+          top: H - 6,
+          width: 14,
+          height: 46,
+          background: "var(--ribbon)",
+          clipPath: "polygon(0 0,100% 0,100% 100%,50% 82%,0 100%)",
+          backfaceVisibility: "hidden",
+          transform: "translateZ(-1px)",
+        }}
       />
 
-      <Clasp phase={phase} onUnclasp={onUnclasp} />
+      <ClosureView
+        kind={look.closure}
+        canUse={phase === "lifted"}
+        released={!shut}
+        onRelease={onUnclasp}
+      />
     </motion.div>
-  );
-}
-
-/** Brass clasp on a leather strap. Drag it right (or tap) to undo it. */
-function Clasp({ phase, onUnclasp }: { phase: Phase; onUnclasp: () => void }) {
-  const released = !(phase === "closed" || phase === "lifted");
-  const canUse = phase === "lifted";
-  return (
-    <motion.button
-      type="button"
-      aria-label="Undo the clasp"
-      disabled={!canUse}
-      drag={canUse ? "x" : false}
-      dragConstraints={{ left: 0, right: 140 }}
-      dragElastic={0.15}
-      dragSnapToOrigin={!released}
-      onDragEnd={(_, info) => {
-        if (info.offset.x > 45) onUnclasp();
-      }}
-      onClick={() => canUse && onUnclasp()}
-      initial={false}
-      animate={released ? { x: 120, rotate: 18, opacity: 0 } : { x: 0, rotate: 0, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 220, damping: 20 }}
-      className={`absolute top-1/2 flex -translate-y-1/2 items-center ${canUse ? "cursor-grab active:cursor-grabbing" : "cursor-default"}`}
-      style={{ right: -26, height: 56, width: 120, backfaceVisibility: "hidden", touchAction: "none" }}
-    >
-      {/* strap */}
-      <span
-        className="absolute right-0 h-[44px] w-[112px] rounded-l-[22px]"
-        style={{
-          background: "linear-gradient(180deg, color-mix(in oklab, var(--cover-shade) 85%, white 8%), var(--cover-shade))",
-          boxShadow: "0 6px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08)",
-        }}
-      >
-        <span className="absolute inset-[5px] rounded-l-[18px] border-2 border-dashed" style={{ borderColor: "color-mix(in oklab, var(--cover-accent) 45%, transparent)" }} />
-      </span>
-      {/* brass snap */}
-      <motion.span
-        className="relative ml-3 block h-[34px] w-[34px] rounded-full"
-        animate={canUse ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-        transition={canUse ? { repeat: Infinity, duration: 1.8, ease: "easeInOut" } : {}}
-        style={{
-          background: "radial-gradient(circle at 35% 30%, #fff1c2, #d9ad55 35%, #8b6320 75%, #5a3f12)",
-          boxShadow: "0 3px 5px rgba(0,0,0,.5), inset 0 -2px 3px rgba(0,0,0,.35)",
-        }}
-      />
-    </motion.button>
   );
 }

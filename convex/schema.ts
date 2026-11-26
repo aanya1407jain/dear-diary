@@ -82,6 +82,22 @@ export default defineSchema({
     .index("by_diary_order", ["diaryId", "orderKey"])
     .index("by_user", ["userId"]),
 
+  /**
+   * Stickers, washi, doodles, photos placed on a page ("front", "page:7"…).
+   * The whole layout is one encrypted blob per page; the server can't see
+   * what's on it, only that a page has decorations.
+   */
+  decorations: defineTable({
+    userId: v.id("users"),
+    diaryId: v.id("diaries"),
+    pageKey: v.string(),
+    data: sealed,
+    rev: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_diary", ["diaryId"])
+    .index("by_diary_page", ["diaryId", "pageKey"]),
+
   /** Ribbon + sticky tabs. Name, colour and target page are all encrypted. */
   bookmarks: defineTable({
     userId: v.id("users"),
