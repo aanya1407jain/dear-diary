@@ -246,7 +246,8 @@ export function Decorator({
   const vault = useVault();
   const [history, setHistory] = useState<DecorEl[][]>([initial]);
   const [at, setAt] = useState(0);
-  const els = history[at];
+  // Never read past the ends of the history, whatever order updates land in.
+  const els = history[Math.max(0, Math.min(at, history.length - 1))] ?? [];
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>("stickers");
   const [pack, setPack] = useState(STICKER_PACKS[0].id);
@@ -278,12 +279,12 @@ export function Decorator({
   /** Apply a change to the latest elements (safe even from async callbacks). */
   const update = useCallback((fn: (cur: DecorEl[]) => DecorEl[]) => {
     setHistory((h) => {
-      const cur = h[Math.min(atRef.current, h.length - 1)];
-      const next = [...h.slice(0, atRef.current + 1), fn(cur)].slice(-60);
+      const i = Math.max(0, Math.min(atRef.current, h.length - 1));
+      const next = [...h.slice(0, i + 1), fn(h[i] ?? [])].slice(-60);
       atRef.current = next.length - 1;
-      setAt(next.length - 1);
       return next;
     });
+    setAt(() => atRef.current);
   }, []);
   const commit = useCallback((next: DecorEl[]) => update(() => next), [update]);
   const patch = (id: string, p: Partial<DecorEl>) => commit(els.map((e) => (e.id === id ? ({ ...e, ...p } as DecorEl) : e)));
