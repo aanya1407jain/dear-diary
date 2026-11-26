@@ -1,26 +1,139 @@
 @import "tailwindcss";
 
+/*
+ * Theme tokens arrive as CSS variables from themes/index.ts (themeVars()).
+ * These defaults are Vintage Leather so the page never flashes unstyled.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --room: #1c130d;
+  --room-glow: #f2b866;
+  --cover: #6b3f24;
+  --cover-shade: #3f2314;
+  --cover-accent: #c79a4b;
+  --paper: #f4e9d4;
+  --paper-shade: #d9c6a2;
+  --rule: rgba(120, 150, 190, 0.38);
+  --margin: rgba(196, 84, 84, 0.45);
+  --ink: #2a2140;
+  --ink-soft: #6e5a4a;
+  --accent: #8c4a2b;
+  --accent-ink: #fbf3e4;
+  --ribbon: #8e1f2b;
+  --line-gap: 32px;
+  --hand-font: var(--font-caveat);
+  --heading-font: var(--font-homemade-apple);
+
+  /* Fine paper grain, generated (no image download). */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-room: var(--room);
+  --color-room-glow: var(--room-glow);
+  --color-cover: var(--cover);
+  --color-cover-shade: var(--cover-shade);
+  --color-cover-accent: var(--cover-accent);
+  --color-paper: var(--paper);
+  --color-paper-shade: var(--paper-shade);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ribbon: var(--ribbon);
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-hand: var(--hand-font), cursive;
+  --font-heading: var(--heading-font), cursive;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--room);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--room);
+  color: var(--paper);
+  font-family: var(--font-fraunces), Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A sheet of paper: grain + soft vignette + lift shadow. */
+.paper {
+  position: relative;
+  background-color: var(--paper);
+  color: var(--ink);
+  background-image:
+    var(--grain),
+    radial-gradient(120% 90% at 50% 40%, transparent 60%, color-mix(in oklab, var(--paper-shade) 70%, transparent) 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 30px 60px -20px rgba(0, 0, 0, 0.55),
+    0 12px 20px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Ruled lines + red margin line. Text line-height must equal --line-gap. */
+.paper-ruled {
+  background-image:
+    var(--grain),
+    linear-gradient(to right, transparent 3.25rem, var(--margin) 3.25rem, var(--margin) calc(3.25rem + 1px), transparent calc(3.25rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--line-gap) - 1px), var(--rule) calc(var(--line-gap) - 1px), var(--rule) var(--line-gap));
+}
+
+/* Slightly uneven torn edge on deckled paper. */
+.deckled {
+  clip-path: polygon(0% 0.6%, 4% 0%, 11% 0.5%, 19% 0.1%, 27% 0.7%, 36% 0.2%, 44% 0.6%, 53% 0%, 61% 0.5%, 70% 0.1%, 79% 0.6%, 88% 0.2%, 96% 0.5%, 100% 0%, 99.6% 6%, 100% 14%, 99.5% 23%, 100% 33%, 99.6% 44%, 100% 55%, 99.5% 66%, 100% 77%, 99.6% 88%, 100% 100%, 92% 99.5%, 83% 100%, 74% 99.4%, 64% 100%, 55% 99.5%, 46% 100%, 37% 99.4%, 28% 100%, 18% 99.5%, 9% 100%, 0% 99.5%, 0.4% 88%, 0% 76%, 0.5% 64%, 0% 52%, 0.4% 40%, 0% 28%, 0.5% 16%, 0% 6%);
+}
+
+/* Whole-screen film grain over the room. */
+.room-grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain);
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  z-index: 50;
+}
+
+/* Handwritten input: sits on the ruling, no box. */
+.ink-input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px dashed color-mix(in oklab, var(--ink-soft) 55%, transparent);
+  padding: 0 0.1rem;
+  font-family: var(--hand-font), cursive;
+  font-size: 1.55rem;
+  line-height: calc(var(--line-gap) - 2px);
+  color: var(--ink);
+  outline: none;
+  border-radius: 0;
+  transition: border-color 0.2s;
+}
+.ink-input::placeholder {
+  color: color-mix(in oklab, var(--ink-soft) 55%, transparent);
+}
+.ink-input:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--room-glow);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

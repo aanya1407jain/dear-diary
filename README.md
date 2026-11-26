@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dear Diary
 
-## Getting Started
+A private, end-to-end encrypted diary for overthinkers. Next.js 16 + Convex.
 
-First, run the development server:
+## Run it locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Two terminals:
+
+```powershell
+npm run convex   # Convex backend (local deployment on :3210)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```powershell
+npm run dev      # the app on http://localhost:3000
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The first `npm run convex` asks you to log in to Convex or use a local
+deployment, and writes `NEXT_PUBLIC_CONVEX_URL` into `.env.local`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Convex env vars (required)
 
-## Learn More
+Set them on your deployment (`npx convex env set NAME value`):
 
-To learn more about Next.js, take a look at the following resources:
+| Name | What |
+| --- | --- |
+| `SITE_URL` | where the app runs, e.g. `http://localhost:3000` |
+| `RESEND_API_KEY` | from resend.com, sends verify / magic-link / reset emails |
+| `AUTH_EMAIL_FROM` | e.g. `Dear Diary <onboarding@resend.dev>` (Resend's test sender only delivers to your own Resend email) |
+| `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | Google OAuth client (see below) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Google sign-in
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Google Cloud Console → APIs & Services → Credentials → *Create OAuth client ID* → Web application.
+2. Authorized redirect URI: `<NEXT_PUBLIC_CONVEX_SITE_URL>/oauth/google/callback`
+   (local: `http://127.0.0.1:3211/oauth/google/callback`).
+3. Put the client id and secret in the two env vars above.
 
-## Deploy on Vercel
+## How privacy is split
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Account login** (Convex Auth, email+password / magic link / Google): only
+  decides who can sync. The refresh token lives in an httpOnly cookie.
+- **Diary key** (Phase 2): a passphrase that never leaves the device. Every
+  word is encrypted before it reaches Convex.
+- Convex has no row-level security, so every function goes through
+  `convex/lib/owner.ts` (`requireUserId` + `getOwned`).
+- `proxy.ts` sets a strict nonce-based CSP, `no-store` caching and
+  no-referrer on every page.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Layout
+
+```
+app/            routes: (auth) login/signup/links, (private) desk/setup, /auth/* session routes
+components/     auth screens, desk…
+convex/         schema, auth, owner-checked functions
+lib/auth/       Convex Auth Next.js wiring, friendly error messages
+themes/         design tokens for all 6 themes
+proxy.ts        CSP + session refresh + private-route redirects
+```

@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every page is rendered per request: the CSP nonce and the auth cookie
+  // both need it, so we don't use Cache Components / static prerendering.
+  poweredByHeader: false,
   turbopack: {
     rules: {
       "*.css": {
