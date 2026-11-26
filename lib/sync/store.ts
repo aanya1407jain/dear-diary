@@ -71,3 +71,8 @@ export async function clearAllLocalData() {
   await d.clear("cache");
   await d.clear("outbox");
 }
+
+/** Forget every queued save for one entry (it's being torn out). */
+export async function dropAllOutbox(uid: string) {
+  await (await db()).delete("outbox", uid);
+}

@@ -306,3 +306,30 @@ body {
   30% { transform: scale(0.96, 1.05) skewX(2deg); opacity: 0.92; }
   60% { transform: scale(1.03, 0.97) skewX(-2deg); opacity: 0.97; }
 }
+
+/* mood sticker beside a day's date */
+.dd-flow .dateline {
+  cursor: pointer;
+}
+.dd-flow .dateline .mood-sticker {
+  display: inline-block;
+  margin-left: 0.45em;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.95em;
+  transform: rotate(6deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+.dd-flow .dateline[data-mood=""] .mood-sticker {
+  opacity: 0.35;
+  font-size: 0.7em;
+}
+
+/* 3am mode: the chrome fades away until you reach for it */
+.dd-night .dd-chrome {
+  opacity: 0.22;
+  transition: opacity 0.6s ease;
+}
+.dd-night .dd-chrome:hover,
+.dd-night .dd-chrome:focus-within {
+  opacity: 1;
+}

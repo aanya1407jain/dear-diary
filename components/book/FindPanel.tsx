@@ -29,6 +29,7 @@ export function FindPanel({
   onDeleteTab,
   onRibbonHere,
   onClose,
+  moods,
 }: {
   entries: EntryPlace[];
   tabs: TabMark[];
@@ -42,6 +43,8 @@ export function FindPanel({
   onDeleteTab: (id: string) => void;
   onRibbonHere: () => void;
   onClose: () => void;
+  /** date → mood sticker, for the mood calendar. */
+  moods?: Record<string, string>;
 }) {
   const [tab, setTab] = useState<Tab>("calendar");
   const last = entries[entries.length - 1]?.date ?? iso(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -119,13 +122,17 @@ export function FindPanel({
                     aria-label={e ? `${i + 1}: go to page ${e.page + 1}` : `${i + 1}: nothing written`}
                     className={`relative aspect-square rounded-full text-lg ${e ? "text-ink hover:bg-accent/20" : "text-ink-soft/40"}`}
                   >
-                    {i + 1}
-                    {e && <span className="absolute bottom-0.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-accent" />}
+                    {moods?.[iso(ym.y, ym.m, i + 1)] ? (
+                      <span className="text-xl leading-none">{moods[iso(ym.y, ym.m, i + 1)]}</span>
+                    ) : (
+                      i + 1
+                    )}
+                    {e && !moods?.[iso(ym.y, ym.m, i + 1)] && <span className="absolute bottom-0.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-accent" />}
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 font-hand text-base text-ink-soft">dots are days you wrote. tap one to flip there.</p>
+            <p className="mt-3 font-hand text-base text-ink-soft">dots are days you wrote, stickers are how they felt. tap one to flip there.</p>
           </div>
         )}
 

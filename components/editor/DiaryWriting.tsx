@@ -4,7 +4,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef }
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
-import { Dateline, DatelineGuard, InkSettle } from "@/lib/editor/extensions";
+import { Dateline, DatelineClick, DatelineGuard, InkSettle } from "@/lib/editor/extensions";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
 import { paginate, type Block } from "@/lib/paginate/paginate";
 import type { Entry } from "@/lib/sync/useEntrySync";
@@ -22,6 +22,10 @@ export type WritingHandle = {
   focusEnd: () => void;
   /** Book page that a document position is laid out on. */
   pageOf: (pos: number) => number | null;
+  /** Remove one day's entry from the document (tear out / burn). */
+  removeEntry: (uid: string) => void;
+  /** Set the mood sticker on the date line at `pos`. */
+  setMood: (pos: number, mood: string | null) => void;
   editor: () => Editor | null;
 };
 
@@ -141,6 +145,7 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       }),
       Highlight,
       Dateline,
+      DatelineClick,
       DatelineGuard,
       InkSettle,
     ],
@@ -172,6 +177,44 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       html: () => editor?.getHTML() ?? "",
       entries: () => (editor ? entriesFromDoc(editor.getJSON()) : []),
       focusEnd: () => editor?.commands.focus("end"),
+      setMood: (pos: number, mood: string | null) => {
+        if (!editor) return;
+        const node = editor.state.doc.nodeAt(pos);
+        if (node?.type.name !== "dateline") return;
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, mood }));
+      },
+      removeEntry: (uid: string) => {
+        if (!editor) return;
+        const { doc } = editor.state;
+        let from = -1;
+        let to = doc.content.size;
+        doc.forEach((node, offset) => {
+          if (node.type.name !== "dateline") return;
+          if (node.attrs.uid === uid) from = offset;
+          else if (from >= 0 && offset > from && to === doc.content.size) to = offset;
+        });
+        if (from < 0) return;
+        editor
+          .chain()
+          .command(({ tr }) => {
+            tr.delete(from, to).setMeta("allowDateline", true).setMeta("addToHistory", false);
+            return true;
+          })
+          .run();
+        // Make sure there's still a page for today.
+        const rest = entriesFromDoc(editor.getJSON());
+        const withTodayEntries = withToday(rest);
+        if (withTodayEntries.length !== rest.length) {
+          editor
+            .chain()
+            .command(({ tr }) => {
+              tr.setMeta("allowDateline", true).setMeta("addToHistory", false);
+              return true;
+            })
+            .setContent(docFromEntries(withTodayEntries), { emitUpdate: false })
+            .run();
+        }
+      },
       pageOf: (pos: number) => {
         if (!editor) return null;
         try {

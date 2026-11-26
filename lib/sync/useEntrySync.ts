@@ -8,10 +8,10 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { openJson, sealJsonSync, type Sealed } from "@/lib/crypto/aead";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { mergeBlocks, type BlockJSON } from "./merge";
-import { dropOutbox, outboxFor, putOutbox, readCache, writeCache, type CachedRow } from "./store";
+import { dropAllOutbox, dropOutbox, outboxFor, putOutbox, readCache, writeCache, type CachedRow } from "./store";
 
 /** One day of writing. Encrypted as a whole; the server sees none of it. */
-export type Entry = { uid: string; date: string; blocks: BlockJSON[] };
+export type Entry = { uid: string; date: string; blocks: BlockJSON[]; mood?: string };
 
 export type SaveStatus = "idle" | "saving" | "saved" | "offline" | "error";
 
@@ -25,7 +25,7 @@ type Known = {
 };
 
 const CTX = "entry";
-const payloadJson = (e: Entry) => JSON.stringify({ date: e.date, blocks: e.blocks });
+const payloadJson = (e: Entry) => JSON.stringify({ date: e.date, blocks: e.blocks, mood: e.mood ?? null });
 const hasWords = (e: Entry) => JSON.stringify(e.blocks).includes('"text"');
 
 /**
@@ -40,6 +40,7 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
   const rows = useQuery(api.entries.listByDiary, diaryId && vault.status === "unlocked" ? { diaryId } : "skip");
   const create = useMutation(api.entries.create);
   const saveMut = useMutation(api.entries.save);
+  const removeMut = useMutation(api.entries.remove);
 
   const known = useRef(new Map<string, Known>());
   const pending = useRef(new Set<string>());
@@ -229,7 +230,7 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
         const json = payloadJson(e);
         const cur = known.current.get(e.uid);
         if (cur?.json === json) continue;
-        if (!cur && !hasWords(e)) continue; // don't save a brand-new empty day
+        if (!cur && !hasWords(e) && !e.mood) continue; // don't save a brand-new empty day
         const orderKey = cur?.orderKey ?? generateKeyBetween(maxKey, null);
         if (!cur) maxKey = orderKey;
         const data = sealJsonSync(key, e, CTX);
@@ -269,5 +270,17 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
     };
   }, []);
 
-  return { initial, status, save, saveWithKey, subscribe, hasPending: () => pending.current.size > 0 };
+  /** Tear out / burn: delete an entry everywhere (server, outbox, memory). Permanent. */
+  const removeEntry = useCallback(
+    async (uid: string) => {
+      const k = known.current.get(uid);
+      known.current.delete(uid);
+      pending.current.delete(uid);
+      await dropAllOutbox(uid);
+      if (k?.rowId) await removeMut({ id: k.rowId });
+    },
+    [removeMut],
+  );
+
+  return { initial, status, save, saveWithKey, subscribe, removeEntry, hasPending: () => pending.current.size > 0 };
 }

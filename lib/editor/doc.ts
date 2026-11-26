@@ -7,7 +7,7 @@ import { todayIso } from "./extensions";
 export function docFromEntries(entries: Entry[]): JSONContent {
   const content: JSONContent[] = [];
   for (const e of entries) {
-    content.push({ type: "dateline", attrs: { uid: e.uid, date: e.date } });
+    content.push({ type: "dateline", attrs: { uid: e.uid, date: e.date, mood: e.mood ?? null } });
     content.push(...((e.blocks.length ? e.blocks : [{ type: "paragraph" }]) as JSONContent[]));
   }
   return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
@@ -18,7 +18,8 @@ export function entriesFromDoc(doc: JSONContent): Entry[] {
   const out: Entry[] = [];
   for (const node of doc.content ?? []) {
     if (node.type === "dateline") {
-      out.push({ uid: String(node.attrs?.uid), date: String(node.attrs?.date), blocks: [] });
+      const mood = node.attrs?.mood ? String(node.attrs.mood) : undefined;
+      out.push({ uid: String(node.attrs?.uid), date: String(node.attrs?.date), blocks: [], ...(mood ? { mood } : {}) });
     } else if (out.length) {
       out[out.length - 1].blocks.push(node as BlockJSON);
     }

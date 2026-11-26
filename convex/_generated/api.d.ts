@@ -15,6 +15,7 @@ import type * as decorations from "../decorations.js";
 import type * as diaries from "../diaries.js";
 import type * as entries from "../entries.js";
 import type * as keyMaterial from "../keyMaterial.js";
+import type * as letters from "../letters.js";
 import type * as lib_owner from "../lib/owner.js";
 import type * as users from "../users.js";
 
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   diaries: typeof diaries;
   entries: typeof entries;
   keyMaterial: typeof keyMaterial;
+  letters: typeof letters;
   "lib/owner": typeof lib_owner;
   users: typeof users;
 }>;

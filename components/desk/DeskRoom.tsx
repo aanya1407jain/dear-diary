@@ -16,6 +16,21 @@ import {
 import { useBookmarks } from "@/lib/diaries/useBookmarks";
 import { findInEntry } from "@/lib/editor/find";
 import { Bookshelf } from "./Bookshelf";
+import { LettersPocket } from "@/components/letters/LettersPocket";
+import { TearOutDialog } from "@/components/letgo/TearOutDialog";
+import {
+  MoodPicker,
+  OnThisDay,
+  SupportCard,
+} from "@/components/feelings/Feelings";
+import { moodEmoji, shouldOfferSupport } from "@/lib/mood";
+import { entryText } from "@/lib/search/search";
+import { isNight } from "@/lib/vault/device";
+import {
+  playAmbient,
+  setAmbientVolume,
+  stopAmbient,
+} from "@/lib/sound/ambient";
 import { clearPhotoCache } from "@/lib/decor/assets";
 import { pageKeyFor, type DecorEl } from "@/lib/decor/types";
 import { useDecorations } from "@/lib/decor/useDecorations";
@@ -205,6 +220,67 @@ function Room({
   });
   const [finding, setFinding] = useState(false);
   const [shelf, setShelf] = useState(false);
+  const [letters, setLetters] = useState(false);
+  const [moods, setMoods] = useState<Record<string, string>>({});
+  const [tearing, setTearing] = useState<{
+    uid: string;
+    date: string;
+    page: number;
+    html: string;
+  } | null>(null);
+  const [moodAt, setMoodAt] = useState<{
+    pos: number;
+    mood?: string | null;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [support, setSupport] = useState(false);
+  const [memory, setMemory] = useState<{
+    yearsAgo: number;
+    snippet: string;
+    page: number;
+  } | null>(null);
+
+  // 3am mode: re-check the clock every minute.
+  const [night, setNight] = useState(() => isNight(vault.prefs));
+  useEffect(() => {
+    // Preferences changed (or first load): recompute now, then every minute.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNight(isNight(vault.prefs));
+    const t = setInterval(() => setNight(isNight(vault.prefs)), 60_000);
+    return () => clearInterval(t);
+  }, [vault.prefs]);
+
+  // Tapping a date opens the mood picker.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail as {
+        pos: number;
+        mood?: string | null;
+        x: number;
+        y: number;
+      };
+      setMoodAt(d);
+    };
+    window.addEventListener("dd-mood", on);
+    return () => window.removeEventListener("dd-mood", on);
+  }, []);
+  const pickMood = (mood: string | null) => {
+    if (!moodAt) return;
+    writingRef.current?.setMood(moodAt.pos, mood);
+    setMoodAt(null);
+    const today = new Date().toDateString();
+    let dismissed = false;
+    try {
+      dismissed = localStorage.getItem("dd-support-dismissed") === today;
+    } catch {}
+    if (
+      mood === "heavy" &&
+      !dismissed &&
+      shouldOfferSupport(writingRef.current?.entries() ?? [])
+    )
+      setSupport(true);
+  };
   /** Page being decorated, with a frozen copy of its writing to show underneath. */
   const [decorating, setDecorating] = useState<{
     page: number;
@@ -320,7 +396,7 @@ function Room({
     const t = setTimeout(() => {
       openedAtEnd.current = true;
       // Open at the ribbon if there is one, otherwise where you last wrote.
-      const ribbon = marks.bookmarks.ribbon;
+      const ribbon = night ? null : marks.bookmarks.ribbon;
       if (ribbon !== null) {
         setPageIdx(ribbon);
         return;
@@ -332,11 +408,59 @@ function Room({
   }, [
     phase,
     sync.initial,
+    night,
     writingPages,
     single,
     marks.loaded,
     marks.bookmarks.ribbon,
   ]);
+
+  // "On this day" (opt-in): a note from the same date in earlier years.
+  const onThisDay = vault.prefs.onThisDay;
+  useEffect(() => {
+    if (phase !== "open" || !onThisDay || !layout.entries.length) return;
+    let dismissed = false;
+    try {
+      dismissed =
+        localStorage.getItem("dd-otd-dismissed") === new Date().toDateString();
+    } catch {}
+    if (dismissed) return;
+    const t = setTimeout(() => {
+      const now = new Date();
+      const md = `${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const all = writingRef.current?.entries() ?? [];
+      const past = all
+        .filter(
+          (e) =>
+            e.date.slice(5) === md &&
+            Number(e.date.slice(0, 4)) < now.getFullYear(),
+        )
+        .at(-1);
+      if (!past) return;
+      const text = entryText(past.blocks).replace(/\s+/g, " ").trim();
+      if (!text) return;
+      const place = layout.entries.find((e) => e.uid === past.uid);
+      setMemory({
+        yearsAgo: now.getFullYear() - Number(past.date.slice(0, 4)),
+        snippet: text.slice(0, 140),
+        page: place?.page ?? FIRST_WRITING_PAGE,
+      });
+    }, 1800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, onThisDay, layout.entries.length]);
+
+  // Ambient sound while the diary is open (fades in, stops on close/lock).
+  const ambient = vault.prefs.ambient;
+  const ambientVolume = vault.prefs.ambientVolume;
+  useEffect(() => {
+    if (phase === "open" && ambient !== "none")
+      playAmbient(ambient, ambientVolume);
+    else stopAmbient();
+    return () => stopAmbient();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === "open", ambient]);
+  useEffect(() => setAmbientVolume(ambientVolume), [ambientVolume]);
 
   // ── navigation helpers ──
   const currentPage = single ? pageIdx : pos === 0 ? 0 : 2 * pos;
@@ -454,281 +578,405 @@ function Room({
   }[resolved.look.closure];
 
   return (
-    <DeskScene dim={phase === "open"} scene={resolved.scene}>
-      {/* chrome */}
-      <AnimatePresence>
-        {phase === "open" && (
-          <motion.nav
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-3 font-hand text-lg text-paper/70 sm:px-6 sm:text-xl"
-          >
-            <button onClick={close} className="rounded px-2 hover:text-paper">
-              ← close
-            </button>
-            <div className="flex items-center gap-1 sm:gap-4">
-              <span
-                className="hidden min-w-36 text-right text-base text-paper/50 sm:inline"
-                aria-live="polite"
-              >
-                {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
-              </span>
-              <button
-                onClick={() => bookRef.current?.prev()}
-                aria-label="Previous page"
-                className="px-2 hover:text-paper"
-              >
-                ‹
-              </button>
-              <button
-                onClick={() => bookRef.current?.next()}
-                aria-label="Next page"
-                className="px-2 hover:text-paper"
-              >
-                ›
-              </button>
-            </div>
-            <div className="flex items-center gap-3 sm:gap-4">
-              <button
-                onClick={() => setFinding((f) => !f)}
-                className="hover:text-paper"
-                aria-label="Find a page: calendar, search, tabs"
-              >
-                🔖<span className="hidden sm:inline"> find</span>
-              </button>
-              <button
-                onClick={() =>
-                  setDecorating({
-                    page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
-                    html: writingRef.current?.html() ?? "",
-                  })
-                }
-                className="hover:text-paper"
-                aria-label="Decorate this page"
-              >
-                ✿<span className="hidden sm:inline"> decorate</span>
-              </button>
-              <Link
-                href={`/create?edit=${diary.id}`}
-                className="hidden hover:text-paper sm:inline"
-              >
-                customise
-              </Link>
-              <Link href="/settings" className="hover:text-paper">
-                settings
-              </Link>
-              <button onClick={() => vault.lock()} className="hover:text-paper">
-                lock
-              </button>
-            </div>
-          </motion.nav>
-        )}
-      </AnimatePresence>
-
-      {phase === "closed" && (
-        <button
-          onClick={() => setShelf(true)}
-          className="absolute right-4 top-4 z-40 rounded-full px-3 py-1 font-hand text-xl text-paper/70 hover:text-paper"
-          aria-label="Open your bookshelf"
-        >
-          📚 bookshelf
-        </button>
-      )}
-      <AnimatePresence>
-        {shelf && (
-          <Bookshelf
-            diaries={diaries}
-            currentId={diary.id}
-            onPick={(id) => {
-              setShelf(false);
-              onPickDiary(id);
-            }}
-            onClose={() => setShelf(false)}
-          />
-        )}
-        {finding && phase === "open" && (
-          <FindPanel
-            entries={layout.entries}
-            tabs={tabMarks}
-            rawTabs={marks.bookmarks.tabs}
-            ribbon={marks.bookmarks.ribbon}
-            currentPage={currentPage}
-            getText={() => writingRef.current?.entries() ?? []}
-            onJump={(p) => {
-              if (single) setFinding(false);
-              jumpTo(p);
-            }}
-            onSearchJump={searchJump}
-            onAddTab={addTab}
-            onDeleteTab={(id) =>
-              void marks.write({
-                ...marks.bookmarks,
-                tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
-              })
-            }
-            onRibbonHere={() => placeRibbon(currentPage)}
-            onClose={() => setFinding(false)}
-          />
-        )}
-      </AnimatePresence>
-      {(phase === "closed" || phase === "lifted") && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70"
-          aria-live="polite"
-        >
-          {phase === "closed" ? "tap your diary" : closureHint}
-        </div>
-      )}
-
-      <div
-        className="absolute inset-0 grid place-items-center"
-        style={{ perspective: 2200 }}
-      >
-        {/* Fit-to-screen scale + centring: plain CSS (always applied, even on the first frame). */}
-        <div
-          style={{
-            position: "absolute",
-            left: `calc(50% - ${stageW / 2}px + ${shiftX * scale}px)`,
-            top: `calc(50% - ${H / 2}px)`,
-            width: stageW,
-            height: H,
-            transform: `scale(${scale})`,
-            transformOrigin: "center",
-            transition: reduce
-              ? undefined
-              : "left 1s cubic-bezier(.45,.05,.25,1), transform .4s ease",
-          }}
-        >
-          {/* The little lift / tilt when you pick the diary up. */}
-          <motion.div
-            initial={false}
-            animate={{
-              y: phase === "lifted" || phase === "unclasped" ? -12 / scale : 0,
-              rotate: phase === "closed" ? -3.5 : 0,
-              scale: phase === "lifted" || phase === "unclasped" ? 1.03 : 1,
-            }}
-            transition={{ type: "spring", stiffness: 90, damping: 18, mass: 1 }}
-            style={{ width: stageW, height: H, transformOrigin: "center" }}
-          >
-            <Book
-              ref={bookRef}
-              pages={pages}
-              mode={mode}
-              scale={scale}
-              pos={pos}
-              onPosChange={setPos}
-              reducedMotion={reduce}
-              disabled={phase !== "open" || decorating !== null}
-              hideLeft={phase !== "open"}
-              pageContent={(i) => {
-                if (i === 1)
-                  return (
-                    <ContentsView
-                      entries={layout.entries}
-                      tabs={tabMarks}
-                      onJump={jumpTo}
-                    />
-                  );
-                const els = decor.pages[pageKeyFor(i)]?.elements;
-                const text = turning && snapshot && i >= FIRST_WRITING_PAGE;
-                if (!els?.length && !text) return null;
-                return (
-                  <>
-                    {els?.length ? <DecorView elements={els} /> : null}
-                    {text ? (
-                      <ReadOnlyColumn html={snapshot} pageIndex={i} />
-                    ) : null}
-                  </>
-                );
-              }}
-              onTurningChange={(t) => {
-                if (t) setSnapshot(writingRef.current?.html() ?? "");
-                setTurning(t);
-              }}
+    <div className={night ? "dd-night" : undefined}>
+      <DeskScene dim={phase === "open"} night={night} scene={resolved.scene}>
+        {/* chrome */}
+        <AnimatePresence>
+          {phase === "open" && (
+            <motion.nav
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="dd-chrome absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 py-3 font-hand text-lg text-paper/70 sm:px-6 sm:text-xl"
             >
-              {(spineX) => (
-                <>
-                  {phase === "open" && sync.initial && (
-                    <DiaryWriting
-                      ref={writingRef}
-                      initial={sync.initial}
-                      spineX={spineX}
-                      visiblePages={visiblePages}
-                      scale={scale}
-                      hidden={turning || !showsWriting}
-                      onChange={sync.save}
-                      onCaretPage={onCaretPage}
-                      onLayout={(l) => {
-                        setWritingPages(l.writingPages);
-                        setLayout(l);
-                      }}
-                      onType={onType}
-                    />
-                  )}
-                  {phase === "open" && (
-                    <>
-                      <StickyTabs
+              <button onClick={close} className="rounded px-2 hover:text-paper">
+                ← close
+              </button>
+              <div className="flex items-center gap-1 sm:gap-4">
+                <span
+                  className="hidden min-w-36 text-right text-base text-paper/50 sm:inline"
+                  aria-live="polite"
+                >
+                  {typing ? STATUS_TEXT.writing : STATUS_TEXT[sync.status]}
+                </span>
+                <button
+                  onClick={() => bookRef.current?.prev()}
+                  aria-label="Previous page"
+                  className="px-2 hover:text-paper"
+                >
+                  ‹
+                </button>
+                <button
+                  onClick={() => bookRef.current?.next()}
+                  aria-label="Next page"
+                  className="px-2 hover:text-paper"
+                >
+                  ›
+                </button>
+              </div>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <button
+                  onClick={() => setLetters(true)}
+                  className="hover:text-paper"
+                  aria-label="Unsent letters"
+                >
+                  ✉<span className="hidden sm:inline"> letters</span>
+                </button>
+                {currentPage >= FIRST_WRITING_PAGE && (
+                  <button
+                    onClick={() => {
+                      const host = layout.entries
+                        .filter((e) => e.page <= currentPage)
+                        .at(-1);
+                      if (host)
+                        setTearing({
+                          uid: host.uid,
+                          date: host.date,
+                          page: currentPage,
+                          html: writingRef.current?.html() ?? "",
+                        });
+                    }}
+                    className="hover:text-paper"
+                    aria-label="Tear out or burn this day"
+                  >
+                    🔥<span className="hidden sm:inline"> let go</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setMoods(
+                      Object.fromEntries(
+                        (writingRef.current?.entries() ?? [])
+                          .filter((e) => e.mood)
+                          .map((e) => [e.date, moodEmoji(e.mood)]),
+                      ),
+                    );
+                    setFinding((f) => !f);
+                  }}
+                  className="hover:text-paper"
+                  aria-label="Find a page: calendar, search, tabs"
+                >
+                  🔖<span className="hidden sm:inline"> find</span>
+                </button>
+                <button
+                  onClick={() =>
+                    setDecorating({
+                      page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
+                      html: writingRef.current?.html() ?? "",
+                    })
+                  }
+                  className="hover:text-paper"
+                  aria-label="Decorate this page"
+                >
+                  ✿<span className="hidden sm:inline"> decorate</span>
+                </button>
+                <Link
+                  href={`/create?edit=${diary.id}`}
+                  className="hidden hover:text-paper sm:inline"
+                >
+                  customise
+                </Link>
+                <Link href="/settings" className="hover:text-paper">
+                  settings
+                </Link>
+                <button
+                  onClick={() => vault.lock()}
+                  className="hover:text-paper"
+                >
+                  lock
+                </button>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
+
+        {phase === "closed" && (
+          <button
+            onClick={() => setShelf(true)}
+            className="absolute right-4 top-4 z-40 rounded-full px-3 py-1 font-hand text-xl text-paper/70 hover:text-paper"
+            aria-label="Open your bookshelf"
+          >
+            📚 bookshelf
+          </button>
+        )}
+        <AnimatePresence>
+          {shelf && (
+            <Bookshelf
+              diaries={diaries}
+              currentId={diary.id}
+              onPick={(id) => {
+                setShelf(false);
+                onPickDiary(id);
+              }}
+              onClose={() => setShelf(false)}
+            />
+          )}
+          {finding && phase === "open" && (
+            <FindPanel
+              entries={layout.entries}
+              tabs={tabMarks}
+              rawTabs={marks.bookmarks.tabs}
+              ribbon={marks.bookmarks.ribbon}
+              currentPage={currentPage}
+              getText={() => writingRef.current?.entries() ?? []}
+              moods={moods}
+              onJump={(p) => {
+                if (single) setFinding(false);
+                jumpTo(p);
+              }}
+              onSearchJump={searchJump}
+              onAddTab={addTab}
+              onDeleteTab={(id) =>
+                void marks.write({
+                  ...marks.bookmarks,
+                  tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
+                })
+              }
+              onRibbonHere={() => placeRibbon(currentPage)}
+              onClose={() => setFinding(false)}
+            />
+          )}
+        </AnimatePresence>
+        {(phase === "closed" || phase === "lifted") && (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-[3%] z-40 text-center font-hand text-xl text-paper/70"
+            aria-live="polite"
+          >
+            {phase === "closed" ? "tap your diary" : closureHint}
+          </div>
+        )}
+
+        <div
+          className="absolute inset-0 grid place-items-center"
+          style={{ perspective: 2200 }}
+        >
+          {/* Fit-to-screen scale + centring: plain CSS (always applied, even on the first frame). */}
+          <div
+            style={{
+              position: "absolute",
+              left: `calc(50% - ${stageW / 2}px + ${shiftX * scale}px)`,
+              top: `calc(50% - ${H / 2}px)`,
+              width: stageW,
+              height: H,
+              transform: `scale(${scale})`,
+              transformOrigin: "center",
+              transition: reduce
+                ? undefined
+                : "left 1s cubic-bezier(.45,.05,.25,1), transform .4s ease",
+            }}
+          >
+            {/* The little lift / tilt when you pick the diary up. */}
+            <motion.div
+              initial={false}
+              animate={{
+                y:
+                  phase === "lifted" || phase === "unclasped" ? -12 / scale : 0,
+                rotate: phase === "closed" ? -3.5 : 0,
+                scale: phase === "lifted" || phase === "unclasped" ? 1.03 : 1,
+              }}
+              transition={{
+                type: "spring",
+                stiffness: 90,
+                damping: 18,
+                mass: 1,
+              }}
+              style={{ width: stageW, height: H, transformOrigin: "center" }}
+            >
+              <Book
+                ref={bookRef}
+                pages={pages}
+                mode={mode}
+                scale={scale}
+                pos={pos}
+                onPosChange={setPos}
+                reducedMotion={reduce}
+                disabled={phase !== "open" || decorating !== null}
+                hideLeft={phase !== "open"}
+                pageContent={(i) => {
+                  if (i === 1)
+                    return (
+                      <ContentsView
+                        entries={layout.entries}
                         tabs={tabMarks}
-                        visiblePages={visiblePages}
-                        spineX={spineX}
-                        single={single}
                         onJump={jumpTo}
                       />
-                      <RibbonMarker
-                        page={marks.bookmarks.ribbon}
-                        visiblePages={visiblePages}
-                        spineX={spineX}
-                        single={single}
-                        scale={scale}
-                        onPlace={placeRibbon}
-                        onOpen={() =>
-                          marks.bookmarks.ribbon !== null &&
-                          jumpTo(marks.bookmarks.ribbon)
-                        }
-                      />
+                    );
+                  const els = decor.pages[pageKeyFor(i)]?.elements;
+                  const text = turning && snapshot && i >= FIRST_WRITING_PAGE;
+                  if (!els?.length && !text) return null;
+                  return (
+                    <>
+                      {els?.length ? <DecorView elements={els} /> : null}
+                      {text ? (
+                        <ReadOnlyColumn html={snapshot} pageIndex={i} />
+                      ) : null}
                     </>
-                  )}
-                  <Cover
-                    spineX={spineX}
-                    angle={coverAngle}
-                    phase={phase}
-                    single={single}
-                    resolved={resolved}
-                    reduce={reduce}
-                    onLift={() => setPhase("lifted")}
-                    onUnclasp={() => {
-                      playClick();
-                      setPhase("unclasped");
-                    }}
-                  />
-                </>
-              )}
-            </Book>
-          </motion.div>
+                  );
+                }}
+                onTurningChange={(t) => {
+                  if (t) setSnapshot(writingRef.current?.html() ?? "");
+                  setTurning(t);
+                }}
+              >
+                {(spineX) => (
+                  <>
+                    {phase === "open" && sync.initial && (
+                      <DiaryWriting
+                        ref={writingRef}
+                        initial={sync.initial}
+                        spineX={spineX}
+                        visiblePages={visiblePages}
+                        scale={scale}
+                        hidden={turning || !showsWriting}
+                        onChange={sync.save}
+                        onCaretPage={onCaretPage}
+                        onLayout={(l) => {
+                          setWritingPages(l.writingPages);
+                          setLayout(l);
+                        }}
+                        onType={onType}
+                      />
+                    )}
+                    {night && (
+                      <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background: "rgba(255,170,90,.10)",
+                          mixBlendMode: "multiply",
+                          zIndex: 6,
+                        }}
+                      />
+                    )}
+                    {phase === "open" && (
+                      <>
+                        <StickyTabs
+                          tabs={tabMarks}
+                          visiblePages={visiblePages}
+                          spineX={spineX}
+                          single={single}
+                          onJump={jumpTo}
+                        />
+                        <RibbonMarker
+                          page={marks.bookmarks.ribbon}
+                          visiblePages={visiblePages}
+                          spineX={spineX}
+                          single={single}
+                          scale={scale}
+                          onPlace={placeRibbon}
+                          onOpen={() =>
+                            marks.bookmarks.ribbon !== null &&
+                            jumpTo(marks.bookmarks.ribbon)
+                          }
+                        />
+                      </>
+                    )}
+                    <Cover
+                      spineX={spineX}
+                      angle={coverAngle}
+                      phase={phase}
+                      single={single}
+                      resolved={resolved}
+                      reduce={reduce}
+                      onLift={() => setPhase("lifted")}
+                      onUnclasp={() => {
+                        playClick();
+                        setPhase("unclasped");
+                      }}
+                    />
+                  </>
+                )}
+              </Book>
+            </motion.div>
+          </div>
         </div>
-      </div>
-      {decorating && pages[decorating.page] && (
-        <Decorator
-          initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
-          owner={resolved.look.owner}
-          background={
-            <PaperPage page={pages[decorating.page]} side="right">
-              {decorating.page >= FIRST_WRITING_PAGE ? (
-                <ReadOnlyColumn
-                  html={decorating.html}
-                  pageIndex={decorating.page}
-                />
-              ) : null}
-            </PaperPage>
-          }
-          onSave={(els: DecorEl[]) =>
-            decor.save(pageKeyFor(decorating.page), els)
-          }
-          onClose={() => setDecorating(null)}
-        />
-      )}
-    </DeskScene>
+        {decorating && pages[decorating.page] && (
+          <Decorator
+            initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
+            owner={resolved.look.owner}
+            background={
+              <PaperPage page={pages[decorating.page]} side="right">
+                {decorating.page >= FIRST_WRITING_PAGE ? (
+                  <ReadOnlyColumn
+                    html={decorating.html}
+                    pageIndex={decorating.page}
+                  />
+                ) : null}
+              </PaperPage>
+            }
+            onSave={(els: DecorEl[]) =>
+              decor.save(pageKeyFor(decorating.page), els)
+            }
+            onClose={() => setDecorating(null)}
+          />
+        )}
+        <AnimatePresence>
+          {letters && <LettersPocket onClose={() => setLetters(false)} />}
+          {tearing && (
+            <TearOutDialog
+              date={tearing.date}
+              width={W}
+              height={H}
+              page={
+                <PaperPage page={pages[tearing.page]} side="right">
+                  <ReadOnlyColumn
+                    html={tearing.html}
+                    pageIndex={tearing.page}
+                  />
+                </PaperPage>
+              }
+              onCancel={() => setTearing(null)}
+              onLetGo={async () => {
+                writingRef.current?.removeEntry(tearing.uid);
+                await sync.removeEntry(tearing.uid);
+                setTimeout(() => setTearing(null), 1400);
+              }}
+            />
+          )}
+          {support && (
+            <SupportCard
+              onClose={() => {
+                try {
+                  localStorage.setItem(
+                    "dd-support-dismissed",
+                    new Date().toDateString(),
+                  );
+                } catch {}
+                setSupport(false);
+              }}
+            />
+          )}
+          {memory && phase === "open" && (
+            <OnThisDay
+              yearsAgo={memory.yearsAgo}
+              snippet={memory.snippet}
+              onRead={() => {
+                jumpTo(memory.page);
+                setMemory(null);
+              }}
+              onDismiss={() => {
+                try {
+                  localStorage.setItem(
+                    "dd-otd-dismissed",
+                    new Date().toDateString(),
+                  );
+                } catch {}
+                setMemory(null);
+              }}
+            />
+          )}
+        </AnimatePresence>
+        {moodAt && (
+          <MoodPicker
+            x={moodAt.x}
+            y={moodAt.y}
+            current={moodAt.mood}
+            onPick={pickMood}
+            onClose={() => setMoodAt(null)}
+          />
+        )}
+      </DeskScene>
+    </div>
   );
 }
 

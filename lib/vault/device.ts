@@ -36,9 +36,37 @@ export type Prefs = {
   penSounds: boolean;
   /** Page / cover sounds. */
   sounds: boolean;
+  /** 3am mode: dim room + lamp. "auto" follows the hours below. */
+  night: "auto" | "on" | "off";
+  nightFrom: number; // hour, 0–23
+  nightTo: number;
+  /** Background sound while writing. */
+  ambient: "none" | "rain" | "fan" | "lofi";
+  ambientVolume: number; // 0–1
+  /** "A year ago you wrote…" note. Off by default. */
+  onThisDay: boolean;
 };
 
-export const DEFAULT_PREFS: Prefs = { autoLockMinutes: 2, lockOnHide: true, penSounds: false, sounds: true };
+export const DEFAULT_PREFS: Prefs = {
+  autoLockMinutes: 2,
+  lockOnHide: true,
+  penSounds: false,
+  sounds: true,
+  night: "auto",
+  nightFrom: 23,
+  nightTo: 5,
+  ambient: "none",
+  ambientVolume: 0.25,
+  onThisDay: false,
+};
+
+/** Is it 3am-mode time right now? */
+export function isNight(p: Prefs, now = new Date()): boolean {
+  if (p.night === "on") return true;
+  if (p.night === "off") return false;
+  const h = now.getHours();
+  return p.nightFrom > p.nightTo ? h >= p.nightFrom || h < p.nightTo : h >= p.nightFrom && h < p.nightTo;
+}
 
 interface DeviceDB extends DBSchema {
   quicklock: { key: string; value: QuickLockRecord };

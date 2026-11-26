@@ -126,6 +126,104 @@ export function SecuritySettings() {
         </label>
       </Section>
 
+      <Section title="3am mode">
+        <label className="flex items-center justify-between gap-3">
+          <span>dim the room</span>
+          <select
+            className="ink-input w-auto text-xl"
+            value={vault.prefs.night}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, night: e.target.value as "auto" | "on" | "off" });
+              await vault.refreshDevice();
+            }}
+          >
+            <option value="auto">automatically at night</option>
+            <option value="on">always</option>
+            <option value="off">never</option>
+          </select>
+        </label>
+        {vault.prefs.night === "auto" && (
+          <div className="flex flex-wrap items-center gap-2 text-lg">
+            from
+            <select
+              className="ink-input w-auto text-xl"
+              value={vault.prefs.nightFrom}
+              onChange={async (e) => {
+                await setPrefs(uid, { ...vault.prefs, nightFrom: Number(e.target.value) });
+                await vault.refreshDevice();
+              }}
+            >
+              {[20, 21, 22, 23, 0].map((h) => (
+                <option key={h} value={h}>
+                  {h === 0 ? "midnight" : `${h - 12} pm`}
+                </option>
+              ))}
+            </select>
+            to
+            <select
+              className="ink-input w-auto text-xl"
+              value={vault.prefs.nightTo}
+              onChange={async (e) => {
+                await setPrefs(uid, { ...vault.prefs, nightTo: Number(e.target.value) });
+                await vault.refreshDevice();
+              }}
+            >
+              {[4, 5, 6, 7].map((h) => (
+                <option key={h} value={h}>
+                  {h} am
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <label className="flex items-center justify-between gap-3">
+          <span>background sound</span>
+          <select
+            className="ink-input w-auto text-xl"
+            value={vault.prefs.ambient}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, ambient: e.target.value as "none" | "rain" | "fan" | "lofi" });
+              await vault.refreshDevice();
+            }}
+          >
+            <option value="none">silence</option>
+            <option value="rain">rain on the window</option>
+            <option value="fan">soft fan</option>
+            <option value="lofi">slow lo-fi</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-lg">
+          volume
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={vault.prefs.ambientVolume}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, ambientVolume: Number(e.target.value) });
+              await vault.refreshDevice();
+            }}
+            className="accent-[var(--accent)]"
+          />
+        </label>
+      </Section>
+
+      <Section title="Memories">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="accent-[var(--accent)]"
+            checked={vault.prefs.onThisDay}
+            onChange={async (e) => {
+              await setPrefs(uid, { ...vault.prefs, onThisDay: e.target.checked });
+              await vault.refreshDevice();
+            }}
+          />
+          show &ldquo;on this day&rdquo; notes from past years
+        </label>
+      </Section>
+
       <Section title="Diary passphrase">
         <ChangePassphrase />
       </Section>

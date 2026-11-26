@@ -51,7 +51,7 @@ function Layer({ depth, sx, sy, className, children }: { depth: number; sx: Moti
   );
 }
 
-export function DeskScene({ children, dim, scene = "wood-desk" }: { children: ReactNode; dim?: boolean; scene?: SceneId }) {
+export function DeskScene({ children, dim, night, scene = "wood-desk" }: { children: ReactNode; dim?: boolean; night?: boolean; scene?: SceneId }) {
   const { sx, sy } = useParallax();
   return (
     <main className="room-grain fixed inset-0 overflow-hidden" style={{ background: "var(--room)" }}>
@@ -83,6 +83,17 @@ export function DeskScene({ children, dim, scene = "wood-desk" }: { children: Re
         aria-hidden
         className="pointer-events-none absolute inset-0 transition-opacity duration-700"
         style={{ background: DARKNESS[scene], opacity: dim ? 0.85 : 1 }}
+      />
+
+      {/* 3am: the room goes dark; one warm bedside-lamp pool falls on the diary */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 transition-opacity duration-[1500ms]"
+        style={{
+          opacity: night ? 1 : 0,
+          background:
+            "radial-gradient(ellipse 48% 56% at 50% 54%, rgba(255,170,90,.10) 0%, rgba(255,150,70,.05) 40%, rgba(4,2,0,.55) 72%, rgba(2,1,0,.92) 100%)",
+        }}
       />
     </main>
   );

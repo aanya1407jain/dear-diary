@@ -145,3 +145,76 @@ export function playScratch() {
   src.start(t);
   src.stop(t + dur + 0.02);
 }
+
+/** Paper being ripped: a fast, rough, bright noise sweep. */
+export function playTear() {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const dur = 0.55;
+  const src = noise(c, dur + 0.05);
+  const hp = c.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.setValueAtTime(800, t);
+  hp.frequency.linearRampToValueAtTime(2600, t + dur);
+  const g = c.createGain();
+  // stuttery envelope: fibres tearing
+  g.gain.setValueAtTime(0.0001, t);
+  for (let i = 0; i < 9; i++) {
+    const at = t + (i / 9) * dur;
+    g.gain.setValueAtTime((0.25 + Math.random() * 0.35) * volume, at);
+    g.gain.exponentialRampToValueAtTime(0.05 * volume, at + 0.04);
+  }
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(hp).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+}
+
+/** A soft crackle while something burns. */
+export function playBurn() {
+  const c = ac();
+  if (!c) return;
+  const t0 = c.currentTime;
+  for (let i = 0; i < 26; i++) {
+    const t = t0 + Math.random() * 3;
+    const src = noise(c, 0.03);
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 1500 + Math.random() * 3000;
+    const g = c.createGain();
+    g.gain.setValueAtTime((0.1 + Math.random() * 0.25) * volume, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    src.connect(bp).connect(g).connect(c.destination);
+    src.start(t);
+    src.stop(t + 0.04);
+  }
+  // low "whoomph" of the flame
+  const src = noise(c, 3.2);
+  const lp = c.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 400;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.12 * volume, t0 + 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
+  src.connect(lp).connect(g).connect(c.destination);
+  src.start(t0);
+  src.stop(t0 + 3.2);
+}
+
+/** Wax stamp pressed down: a soft thud. */
+export function playStamp() {
+  const c = ac();
+  if (!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator();
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(60, t + 0.18);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.35 * volume, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + 0.24);
+}

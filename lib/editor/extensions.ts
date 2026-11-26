@@ -2,6 +2,7 @@ import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReplaceStep } from "@tiptap/pm/transform";
+import { moodEmoji } from "@/lib/mood";
 
 export const longDate = (isoDay: string) =>
   new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
@@ -29,6 +30,7 @@ export const Dateline = Node.create({
     return {
       uid: { default: null, parseHTML: (el) => el.getAttribute("data-uid"), renderHTML: () => ({}) },
       date: { default: null, parseHTML: (el) => el.getAttribute("data-date"), renderHTML: () => ({}) },
+      mood: { default: null, parseHTML: (el) => el.getAttribute("data-mood"), renderHTML: () => ({}) },
     };
   },
   parseHTML() {
@@ -41,10 +43,13 @@ export const Dateline = Node.create({
         "data-dateline": "",
         "data-uid": node.attrs.uid,
         "data-date": node.attrs.date,
+        "data-mood": node.attrs.mood ?? "",
         class: "dateline",
         contenteditable: "false",
+        title: "tap to add how you feel",
       }),
       node.attrs.date ? longDate(node.attrs.date) : "",
+      ["span", { class: "mood-sticker", "aria-label": node.attrs.mood ? `mood: ${node.attrs.mood}` : "add a mood" }, moodEmoji(node.attrs.mood) || "＋"],
     ];
   },
 });
@@ -58,6 +63,34 @@ const countDatelines = (doc: import("@tiptap/pm/model").Node) => {
 };
 
 /** Refuse any edit that would remove a date heading (tearing out a page is a separate, deliberate action). */
+/**
+ * Tapping a day's date opens the mood picker (the app listens for the
+ * "dd-mood" event with the node's position).
+ */
+export const DatelineClick = Extension.create({
+  name: "datelineClick",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("datelineClick"),
+        props: {
+          handleClickOn(_view, _pos, node, nodePos, event) {
+            if (node.type.name !== "dateline") return false;
+            const el = event.target as HTMLElement;
+            const r = (el.closest(".dateline") ?? el).getBoundingClientRect();
+            window.dispatchEvent(
+              new CustomEvent("dd-mood", {
+                detail: { pos: nodePos, uid: node.attrs.uid, date: node.attrs.date, mood: node.attrs.mood, x: r.left, y: r.bottom },
+              }),
+            );
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
+
 export const DatelineGuard = Extension.create({
   name: "datelineGuard",
   addProseMirrorPlugins() {
