@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation, useQuery } from "convex/react";
 import { generateKeyBetween } from "fractional-indexing";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { openJson, sealJson } from "@/lib/crypto/aead";
 import { useVault } from "@/lib/vault/VaultProvider";
+import type { DecorEl } from "@/lib/decor/types";
 import { lookFromTheme, type DiaryLook } from "./look";
 
 /** A diary's look + bookkeeping. Stored encrypted; the server sees none of it. */
@@ -60,6 +61,8 @@ export function useDiaryActions() {
   const createMut = useMutation(api.diaries.create);
   const updateMut = useMutation(api.diaries.update);
   const removeMut = useMutation(api.diaries.remove);
+  const removeAsset = useMutation(api.assets.remove);
+  const client = useConvex();
 
   const create = useCallback(
     async (look: DiaryLook, after: string | null) => {
@@ -80,7 +83,29 @@ export function useDiaryActions() {
   );
 
   /** Delete a diary with all its pages, decorations and bookmarks. */
-  const remove = useCallback((id: Id<"diaries">) => removeMut({ id }), [removeMut]);
+  /**
+   * Remove a diary and everything in it, including its photos. Which photos
+   * belong to it is only known inside the encrypted decorations, so they're
+   * read here on the device first.
+   */
+  const remove = useCallback(
+    async (id: Id<"diaries">) => {
+      const photoIds = new Set<string>();
+      const rows = await client.query(api.decorations.listByDiary, { diaryId: id });
+      for (const r of rows) {
+        try {
+          const els = await vault.withMasterKey((k) => openJson<DecorEl[]>(k, r.data, "decor"));
+          for (const el of els) if (el.type === "photo") photoIds.add(el.assetId);
+        } catch {
+          // Unreadable page: nothing we can safely clean up from it.
+        }
+      }
+      await removeMut({ id });
+      // The diary is gone; now its photos. A photo that's already gone is fine.
+      await Promise.allSettled([...photoIds].map((a) => removeAsset({ id: a as Id<"assets"> })));
+    },
+    [client, vault, removeMut, removeAsset],
+  );
 
   return { create, update, remove };
 }
