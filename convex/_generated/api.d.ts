@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as bookmarks from "../bookmarks.js";
 import type * as decorations from "../decorations.js";
 import type * as diaries from "../diaries.js";
+import type * as email from "../email.js";
 import type * as entries from "../entries.js";
 import type * as keyMaterial from "../keyMaterial.js";
 import type * as letters from "../letters.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   bookmarks: typeof bookmarks;
   decorations: typeof decorations;
   diaries: typeof diaries;
+  email: typeof email;
   entries: typeof entries;
   keyMaterial: typeof keyMaterial;
   letters: typeof letters;

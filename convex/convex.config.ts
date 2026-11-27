@@ -14,9 +14,9 @@ const app = defineApp({
   env: {
     /** Public origin of the Next.js app, used in emailed links. */
     SITE_URL: v.string(),
-    /** Resend API key for verification / magic-link emails. */
-    RESEND_API_KEY: v.string(),
-    /** "Dear Diary <hello@yourdomain>" — must be a Resend-verified sender. */
+    /** Brevo API key for verification / magic-link / reset emails. */
+    BREVO_API_KEY: v.string(),
+    /** "Dear Diary <you@example.com>" — the address must be a verified Brevo sender. */
     AUTH_EMAIL_FROM: v.string(),
     AUTH_GOOGLE_CLIENT_ID: v.string(),
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),

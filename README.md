@@ -24,8 +24,8 @@ Set them on your deployment (`npx convex env set NAME value`):
 | Name | What |
 | --- | --- |
 | `SITE_URL` | where the app runs, e.g. `http://localhost:3000` |
-| `RESEND_API_KEY` | from resend.com, sends verify / magic-link / reset emails |
-| `AUTH_EMAIL_FROM` | e.g. `Dear Diary <onboarding@resend.dev>` (Resend's test sender only delivers to your own Resend email) |
+| `BREVO_API_KEY` | from brevo.com (SMTP & API → API keys, transactional email only); sends verify / magic-link / reset emails |
+| `AUTH_EMAIL_FROM` | e.g. `Dear Diary <you@example.com>`; the address must be a verified sender in Brevo |
 | `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | Google OAuth client (see below) |
 
 ### Google sign-in

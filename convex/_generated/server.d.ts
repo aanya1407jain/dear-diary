@@ -33,7 +33,7 @@ type Env = {
   readonly AUTH_EMAIL_FROM: string;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
-  readonly RESEND_API_KEY: string;
+  readonly BREVO_API_KEY: string;
   readonly SITE_URL: string;
 };
 
