@@ -22,7 +22,7 @@ export const save = mutation({
   handler: async (ctx, { diaryId, pageKey, baseRev, data }) => {
     const userId = await requireUserId(ctx);
     await getOwned(ctx, "diaries", diaryId, userId);
-    if (!/^(front|page:\d{1,5})$/.test(pageKey)) throw new ConvexError("BAD_PAGE");
+    if (!/^(front|page:\d{1,5}|spread:\d{1,5})$/.test(pageKey)) throw new ConvexError("BAD_PAGE");
     if (data.c.byteLength > 900_000) throw new ConvexError("TOO_BIG");
     const cur = await ctx.db
       .query("decorations")

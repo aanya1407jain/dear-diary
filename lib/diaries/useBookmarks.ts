@@ -6,13 +6,28 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { openJson, sealJson } from "@/lib/crypto/aead";
 import { useVault } from "@/lib/vault/VaultProvider";
+import type { BookmarkDesignId, BookmarkFont, BookmarkInk } from "@/lib/bookmarks/designs";
 
 /**
  * A sticky tab. Text reflows when you edit earlier pages, so a tab is
  * anchored to the *entry* it was placed in (plus how many pages into it),
  * not to a fixed page number. `page` is the fallback for pages without one.
  */
-export type StickyTab = { id: string; name: string; color: string; entryUid?: string; offset: number; page: number };
+export type StickyTab = {
+  id: string;
+  /** The words on the bookmark (custom message / page label / quote). */
+  name: string;
+  /** Accent colour (tab colour, satin ribbon colour). */
+  color: string;
+  entryUid?: string;
+  offset: number;
+  page: number;
+  /** Look: which bookmark design (see lib/bookmarks/designs.ts). Older tabs have none → "satin". */
+  designId?: BookmarkDesignId;
+  font?: BookmarkFont;
+  textColor?: BookmarkInk;
+  orientation?: "vertical" | "horizontal";
+};
 export type Bookmarks = { ribbon: number | null; tabs: StickyTab[] };
 
 const EMPTY: Bookmarks = { ribbon: null, tabs: [] };

@@ -4,7 +4,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef }
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Color, FontFamily, TextStyle } from "@tiptap/extension-text-style";
 import { Dateline, DatelineClick, DatelineGuard, InkSettle, PageBreak } from "@/lib/editor/extensions";
 import { docFromEntries, entriesFromDoc, withToday } from "@/lib/editor/doc";
 import { paginate, type Block } from "@/lib/paginate/paginate";
@@ -143,8 +143,6 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
     extensions: [
       StarterKit.configure({
         blockquote: false,
-        bold: false,
-        italic: false,
         code: false,
         codeBlock: false,
         bulletList: false,
@@ -160,6 +158,7 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
+      FontFamily,
       Dateline,
       PageBreak,
       DatelineClick,

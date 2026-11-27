@@ -3,45 +3,31 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import type { EntryPlace } from "@/components/editor/DiaryWriting";
-import { TAB_COLORS, type StickyTab } from "@/lib/diaries/useBookmarks";
 import { searchEntries, type SearchableEntry } from "@/lib/search/search";
-import type { TabMark } from "./Markers";
 
-type Tab = "calendar" | "search" | "tabs";
+type Tab = "calendar" | "search";
 
 const MONTH = (y: number, m: number) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(new Date(y, m, 1));
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 /**
  * Find your way around: a calendar of the days you wrote, search (in memory
- * only), and your sticky tabs + ribbon.
+ * only). Bookmarks have their own panel.
  */
 export function FindPanel({
   entries,
-  tabs,
-  rawTabs,
-  ribbon,
   currentPage,
   getText,
   onJump,
   onSearchJump,
-  onAddTab,
-  onDeleteTab,
-  onRibbonHere,
   onClose,
   moods,
 }: {
   entries: EntryPlace[];
-  tabs: TabMark[];
-  rawTabs: StickyTab[];
-  ribbon: number | null;
   currentPage: number;
   getText: () => SearchableEntry[];
   onJump: (page: number) => void;
   onSearchJump: (uid: string, query: string, nth: number) => void;
-  onAddTab: (name: string, color: string) => void;
-  onDeleteTab: (id: string) => void;
-  onRibbonHere: () => void;
   onClose: () => void;
   /** date → mood sticker, for the mood calendar. */
   moods?: Record<string, string>;
@@ -50,8 +36,6 @@ export function FindPanel({
   const last = entries[entries.length - 1]?.date ?? iso(new Date().getFullYear(), new Date().getMonth(), 1);
   const [ym, setYm] = useState(() => ({ y: Number(last.slice(0, 4)), m: Number(last.slice(5, 7)) - 1 }));
   const [q, setQ] = useState("");
-  const [name, setName] = useState("");
-  const [color, setColor] = useState(TAB_COLORS[0]);
 
   const byDate = useMemo(() => new Map(entries.map((e) => [e.date, e])), [entries]);
   // Search over the decrypted text in memory; recomputed only when the query changes.
@@ -75,14 +59,14 @@ export function FindPanel({
     >
       <div className="flex items-center justify-between px-4 pt-3">
         <nav className="flex gap-1">
-          {(["calendar", "search", "tabs"] as Tab[]).map((t) => (
+          {(["calendar", "search"] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               aria-pressed={tab === t}
               className={`rounded-[6px_10px_8px_12px] px-2.5 py-0.5 font-hand text-lg ${tab === t ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"}`}
             >
-              {t === "tabs" ? "tabs & ribbon" : t}
+              {t}
             </button>
           ))}
         </nav>
@@ -165,67 +149,6 @@ export function FindPanel({
           </div>
         )}
 
-        {tab === "tabs" && (
-          <div className="space-y-4">
-            <div className="rounded-lg p-3 ring-1 ring-ink/10">
-              <p className="font-hand text-lg text-ink">🎀 ribbon: {ribbon === null ? "not placed" : `page ${ribbon + 1}`}</p>
-              <div className="mt-1 flex gap-3 font-hand text-lg">
-                <button onClick={onRibbonHere} className="text-accent underline decoration-wavy underline-offset-4">
-                  put it on page {currentPage + 1}
-                </button>
-                {ribbon !== null && (
-                  <button onClick={() => onJump(ribbon)} className="text-ink-soft underline underline-offset-4">
-                    go there
-                  </button>
-                )}
-              </div>
-              <p className="mt-1 font-hand text-sm text-ink-soft">you can also drag the ribbon&apos;s tail onto a page. the diary opens at the ribbon.</p>
-            </div>
-
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!name.trim()) return;
-                onAddTab(name.trim().slice(0, 24), color);
-                setName("");
-              }}
-            >
-              <p className="font-hand text-lg text-ink">new tab on page {currentPage + 1}</p>
-              <input className="ink-input" placeholder="happy days, about him, bad days…" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tab name" maxLength={24} />
-              <div className="flex items-center gap-2">
-                {TAB_COLORS.map((c) => (
-                  <button
-                    type="button"
-                    key={c}
-                    aria-label={`colour ${c}`}
-                    aria-pressed={color === c}
-                    onClick={() => setColor(c)}
-                    className={`h-7 w-7 rounded-md ${color === c ? "ring-2 ring-ink ring-offset-2" : ""}`}
-                    style={{ background: c }}
-                  />
-                ))}
-                <button className="ml-auto rounded-full bg-accent px-3 font-hand text-lg text-accent-ink">stick it</button>
-              </div>
-            </form>
-
-            <ul className="space-y-1">
-              {tabs.map((t) => (
-                <li key={t.id} className="flex items-center gap-2 font-hand text-lg">
-                  <span className="h-4 w-4 rounded-sm" style={{ background: t.color }} />
-                  <button className="flex-1 truncate text-left text-ink hover:underline" onClick={() => onJump(t.page)}>
-                    {t.name}
-                  </button>
-                  <span className="text-ink-soft">p.{t.page + 1}</span>
-                  <button aria-label={`Remove tab ${t.name}`} className="px-1 text-ink-soft hover:text-[#a2342f]" onClick={() => onDeleteTab(t.id)}>
-                    ×
-                  </button>
-                </li>
-              ))}
-              {rawTabs.length === 0 && <li className="font-hand text-base text-ink-soft">no tabs yet</li>}
-            </ul>
-          </div>
-        )}
       </div>
     </motion.aside>
   );

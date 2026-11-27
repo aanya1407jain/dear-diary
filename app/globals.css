@@ -443,3 +443,67 @@ select.ink-input option,
   0%, 100% { opacity: 0.75; }
   50% { opacity: 1; }
 }
+
+/* ───────── left dock + tool drawer ───────── */
+.dd-drawer {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  max-height: 46dvh;
+  border-radius: 14px;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .dd-drawer {
+    left: 96px;
+    right: auto;
+    top: 64px;
+    bottom: 12px;
+    width: 360px;
+    max-height: none;
+  }
+}
+.dd-dock {
+  left: 8px;
+  right: 8px;
+  bottom: calc(46dvh + 16px);
+  justify-content: center;
+  border-radius: 16px;
+  overflow-x: auto;
+}
+.dd-dock-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 58px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  color: #fbf3e4;
+  transition: background 0.15s ease;
+}
+.dd-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dd-dock-btn.is-on {
+  background: #fbf3e4;
+  color: #2b1d14;
+}
+.dd-dock-btn:focus-visible {
+  outline: 2px solid var(--room-glow);
+  outline-offset: 2px;
+}
+.dd-dock.is-idle {
+  bottom: 8px;
+}
+@media (min-width: 768px) {
+  .dd-dock,
+  .dd-dock.is-idle {
+    left: 10px;
+    right: auto;
+    top: 64px;
+    bottom: auto;
+    flex-direction: column;
+    width: 78px;
+  }
+}

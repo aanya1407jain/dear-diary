@@ -42,6 +42,19 @@ const cut = (name: string, x: number, y: number, rotation = 0, scale = 0.8): Dec
   return { id: newId(), type: "sticker", flat: true, src: c.src, w: c.w, h: c.h, x, y, rotation, scale };
 };
 const frame = (name: string): DecorEl => ({ id: newId(), type: "frame", src: FRAMES.find((f) => f.id === name)?.src ?? FRAMES[0].src });
+/** A loose SVG piece (not in a sticker pack) placed as a flat paper cutout. */
+const piece = (src: string, w: number, h: number, x: number, y: number, rotation = 0, scale = 1): DecorEl => ({
+  id: newId(),
+  type: "sticker",
+  flat: true,
+  src,
+  w,
+  h,
+  x,
+  y,
+  rotation,
+  scale,
+});
 
 export type Template = { id: string; name: string; make: (W: number, H: number, owner?: string) => DecorEl[] };
 
@@ -211,6 +224,73 @@ export const TEMPLATES: Template[] = [
       st("animals", "frog", W * 0.68, H * 0.66, 6, 0.7),
       st("doodles", "hearts-trail", W * 0.5, H * 0.84, 0, 0.8),
     ],
+  },
+  {
+    id: "freeform-blank",
+    name: "freeform blank",
+    make: () => [],
+  },
+  {
+    id: "daily-reflection",
+    name: "daily reflection",
+    make: (W, H) => [
+      frame("double-rule"),
+      text("today is ____________", W / 2, H * 0.1, 26, "cursive", "#4a3f45"),
+      text("how I feel:", W * 0.21, H * 0.21, 20, "casual", "#6b5866"),
+      text("one thing I learned:", W * 0.29, H * 0.42, 20, "casual", "#6b5866"),
+      text("tomorrow I want to:", W * 0.28, H * 0.63, 20, "casual", "#6b5866"),
+      st("pressed-flowers", "pressed-daisy", W * 0.85, H * 0.89, 12, 0.4),
+    ],
+  },
+  {
+    id: "gratitude-highlights",
+    name: "gratitude & highlights",
+    make: (W, H) => [
+      frame("floral-corners-2"),
+      text("three good things", W / 2, H * 0.11, 28, "cursive", "#8a5a3c"),
+      text("1.", W * 0.13, H * 0.21, 22, "marker", "#c9487a"),
+      text("2.", W * 0.13, H * 0.31, 22, "marker", "#c9487a"),
+      text("3.", W * 0.13, H * 0.41, 22, "marker", "#c9487a"),
+      washi("floral-cream", W / 2, H * 0.51, -2, W * 0.42),
+      text("highlight of the day", W / 2, H * 0.59, 26, "casual", "#8a5a3c"),
+      st("stars", "puffy-star", W * 0.85, H * 0.1, 12, 0.35),
+      st("hearts", "heart-trio", W * 0.18, H * 0.88, -8, 0.42),
+      st("butterflies", "pastel-butterfly", W * 0.83, H * 0.86, 10, 0.42),
+    ],
+  },
+  {
+    id: "mood-habit",
+    name: "mood & habit grid",
+    make: (W, H) => [
+      frame("stitched-thread"),
+      text("today's mood", W / 2, H * 0.09, 26, "cursive", "#6a3d9a"),
+      piece("/stickers/frames/mood-faces.svg", 320, 72, W / 2, H * 0.18, 0, (W / 440) * 0.95),
+      text("habit tracker", W / 2, H * 0.3, 24, "marker", "#c9487a", -2),
+      piece("/stickers/frames/habit-grid.svg", 340, 204, W / 2, H * 0.48, 0, (W / 440) * 0.98),
+      text("notes", W * 0.17, H * 0.7, 20, "casual", "#6b5866"),
+      st("stationery", "pencil", W * 0.85, H * 0.88, -20, 0.42),
+    ],
+  },
+  {
+    id: "photo-collage",
+    name: "scrapbook photo collage",
+    make: (W, H) => {
+      const k = (W / 440) * 0.85;
+      return [
+        frame("gingham-ribbon"),
+        text("memories", W / 2, H * 0.09, 30, "cursive", "#5a6f8a"),
+        cut("polaroid-empty", W * 0.3, H * 0.3, -6, k),
+        cut("polaroid-empty", W * 0.7, H * 0.29, 5, k),
+        cut("polaroid-empty", W * 0.33, H * 0.63, 4, k),
+        cut("polaroid-empty", W * 0.69, H * 0.65, -5, k),
+        washi("pink-gingham", W * 0.27, H * 0.18, -24, W * 0.16),
+        washi("lilac-dots", W * 0.73, H * 0.165, 18, W * 0.16),
+        washi("mint-stripes", W * 0.33, H * 0.505, 8, W * 0.16),
+        washi("cloud-blue", W * 0.7, H * 0.525, -14, W * 0.16),
+        text("little moments ♡", W * 0.42, H * 0.88, 20, "casual", "#5a6f8a", -2),
+        st("cozy", "instant-camera", W * 0.8, H * 0.87, 10, 0.42),
+      ];
+    },
   },
 ];
 

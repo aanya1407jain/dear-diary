@@ -33,6 +33,7 @@ import {
 } from "@/lib/sound/ambient";
 import { clearPhotoCache } from "@/lib/decor/assets";
 import { pageKeyFor, type DecorEl } from "@/lib/decor/types";
+import type { BookmarkLook } from "@/components/bookmarks/BookmarkArt";
 import { useDecorations } from "@/lib/decor/useDecorations";
 import { Book, type BookHandle } from "@/components/book/Book";
 import {
@@ -69,6 +70,10 @@ import {
 import { useEntrySync, type Entry } from "@/lib/sync/useEntrySync";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { Above, DeskScene } from "./DeskScene";
+import type { Editor } from "@tiptap/react";
+import type { DecorArea, DecorGroup } from "@/components/decor/Decorator";
+import { Dock, TextTools, ToolDrawer, type DockTool } from "./Dock";
+import { BookmarksPanel } from "@/components/bookmarks/BookmarksPanel";
 
 type Phase = "closed" | "lifted" | "unclasped" | "opening" | "open" | "closing";
 
@@ -281,11 +286,21 @@ function Room({
     )
       setSupport(true);
   };
-  /** Page being decorated, with a frozen copy of its writing to show underneath. */
-  const [decorating, setDecorating] = useState<{
-    page: number;
-    html: string;
-  } | null>(null);
+  /** Which tool drawer is open beside the left dock (null = none). */
+  const [dock, setDock] = useState<DockTool | null>(null);
+  /** What the decorator works on in a two-page view. */
+  const [target, setTarget] = useState<"left" | "right" | "spread">("right");
+  const decorGroup: DecorGroup | null =
+    dock === "decorate" || dock === "borders" || dock === "templates"
+      ? dock
+      : null;
+  const openDecorator = () => {
+    setTarget("right");
+    setDock("decorate");
+  };
+  const stageBox = useRef<HTMLDivElement>(null);
+  const [editorForTools, setEditorForTools] = useState<Editor | null>(null);
+  const [area, setArea] = useState<DecorArea | null>(null);
   useEffect(() => vault.onBeforeLock(() => clearPhotoCache()), [vault]);
 
   const [phase, setPhase] = useState<Phase>(routeOpen ? "open" : "closed");
@@ -309,9 +324,13 @@ function Room({
   const single = vp.w < 768;
   const mode = single ? "single" : "spread";
   const stageW = single ? W : 2 * W;
+  // The dock (and its drawer) take the left edge on bigger screens, the
+  // bottom on phones; the book makes room instead of hiding under them.
+  const dockInset = single || phase !== "open" ? 0 : dock ? 466 : 100;
+  const sheetUp = single && phase === "open" && dock !== null;
   const scale = Math.min(
-    single ? (vp.w * 0.9) / W : (vp.w * 0.92) / stageW,
-    (vp.h * (single ? 0.76 : 0.8)) / H,
+    single ? (vp.w * 0.9) / W : ((vp.w - dockInset) * 0.92) / stageW,
+    (vp.h * (single ? (sheetUp ? 0.4 : 0.7) : 0.8)) / H,
     1.35,
   );
   const pos = single ? pageIdx : Math.ceil(pageIdx / 2);
@@ -323,6 +342,48 @@ function Room({
       ? [0]
       : [2 * pos - 1, 2 * pos];
   const showsWriting = visiblePages.some((p) => p >= FIRST_WRITING_PAGE);
+  const canSpread = !single && pos >= 1;
+  const tgt = single || pos === 0 ? "right" : target;
+  const spreadOn = tgt === "spread" && canSpread;
+  const decorPage = single
+    ? pageIdx
+    : tgt === "left"
+      ? 2 * pos - 1
+      : pos === 0
+        ? 0
+        : 2 * pos;
+  const decorKey = spreadOn ? `spread:${2 * pos - 1}` : pageKeyFor(decorPage);
+  const editingKey = decorGroup ? decorKey : null;
+  const spreadKeyFor = (i: number) => (i % 2 === 1 ? `spread:${i}` : `spread:${i - 1}`);
+
+  // Where the decorated page(s) sit on screen, so the canvas lines up exactly.
+  useEffect(() => {
+    if (!decorGroup) return;
+    const measure = () => {
+      const el = stageBox.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const sc = r.width / stageW;
+      const offX = single || tgt !== "right" ? 0 : W;
+      const next = { left: r.left + offX * sc, top: r.top, scale: sc };
+      setArea((a) =>
+        a &&
+        Math.abs(a.left - next.left) < 0.5 &&
+        Math.abs(a.top - next.top) < 0.5 &&
+        Math.abs(a.scale - next.scale) < 0.001
+          ? a
+          : next,
+      );
+    };
+    // Follow the book while it settles (it slides over when the drawer opens).
+    let raf = 0;
+    const loop = () => {
+      measure();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [decorGroup, tgt, pos, single, stageW, W, scale, dockInset]);
 
   // Save the last words synchronously right before the diary locks.
   const { saveWithKey, subscribe } = sync;
@@ -481,6 +542,10 @@ function Room({
     id: t.id,
     name: t.name,
     color: t.color,
+    designId: t.designId,
+    font: t.font,
+    textColor: t.textColor,
+    orientation: t.orientation,
     page: Math.min(
       pages.length - 1,
       t.entryUid && entryStart.has(t.entryUid)
@@ -488,12 +553,28 @@ function Room({
         : t.page,
     ),
   }));
-  const addTab = (name: string, color: string) => {
+  const saveBookmark = (id: string | null, look: BookmarkLook) => {
+    const fields = {
+      name: look.message,
+      color: look.color,
+      designId: look.designId,
+      font: look.font,
+      textColor: look.ink,
+      orientation: look.orientation,
+    };
+    if (id) {
+      void marks.write({
+        ...marks.bookmarks,
+        tabs: marks.bookmarks.tabs.map((t) =>
+          t.id === id ? { ...t, ...fields } : t,
+        ),
+      });
+      return;
+    }
     const host = layout.entries.filter((e) => e.page <= currentPage).at(-1);
     const tab = {
       id: Math.random().toString(36).slice(2, 10),
-      name,
-      color,
+      ...fields,
       page: currentPage,
       entryUid: currentPage >= FIRST_WRITING_PAGE ? host?.uid : undefined,
       offset:
@@ -651,41 +732,29 @@ function Room({
                       setFinding((f) => !f);
                     }}
                     className="dd-glass-btn"
-                    aria-label="Find a page: calendar, search, tabs"
+                    aria-label="Find a page: calendar and search"
                     title="find"
                   >
-                    🔖<span className="hidden xl:inline"> find</span>
+                    🔍<span className="hidden 2xl:inline"> find</span>
                   </button>
                   <button
                     onClick={() =>
-                      setDecorating({
-                        page: single ? pageIdx : pos === 0 ? 0 : 2 * pos,
-                        html: writingRef.current?.html() ?? "",
-                      })
+                      setDock((d) => (d === "bookmarks" ? null : "bookmarks"))
                     }
                     className="dd-glass-btn"
-                    aria-label="Decorate this page"
-                    title="decorate"
+                    aria-label="Bookmarks"
+                    aria-pressed={dock === "bookmarks"}
+                    title="bookmarks"
                   >
-                    ✿<span className="hidden xl:inline"> decorate</span>
+                    🎀<span className="hidden 2xl:inline"> bookmarks</span>
                   </button>
-                  {currentPage >= FIRST_WRITING_PAGE && (
-                    <button
-                      onClick={() => writingRef.current?.newPage()}
-                      className="dd-glass-btn"
-                      aria-label="Start a new page (Ctrl or Cmd + Enter)"
-                      title="new page (Ctrl/⌘ + Enter)"
-                    >
-                      📄<span className="hidden xl:inline"> new page</span>
-                    </button>
-                  )}
                   <button
                     onClick={() => setLetters(true)}
                     className="dd-glass-btn"
                     aria-label="Unsent letters"
                     title="letters"
                   >
-                    ✉<span className="hidden xl:inline"> letters</span>
+                    ✉<span className="hidden 2xl:inline"> letters</span>
                   </button>
                   {currentPage >= FIRST_WRITING_PAGE && (
                     <button
@@ -705,7 +774,7 @@ function Room({
                       aria-label="Tear out or burn this day"
                       title="let go"
                     >
-                      🔥<span className="hidden xl:inline"> let go</span>
+                      🔥<span className="hidden 2xl:inline"> let go</span>
                     </button>
                   )}
                   <Link
@@ -714,7 +783,7 @@ function Room({
                     aria-label="Customise this diary"
                     title="customise"
                   >
-                    🎨<span className="hidden xl:inline"> customise</span>
+                    🎨<span className="hidden 2xl:inline"> customise</span>
                   </Link>
                   <Link
                     href="/settings"
@@ -722,7 +791,7 @@ function Room({
                     aria-label="Settings"
                     title="settings"
                   >
-                    ⚙<span className="hidden xl:inline"> settings</span>
+                    ⚙<span className="hidden 2xl:inline"> settings</span>
                   </Link>
                   <button
                     onClick={() => vault.lock()}
@@ -730,7 +799,7 @@ function Room({
                     aria-label="Lock the diary"
                     title="lock"
                   >
-                    🔒<span className="hidden xl:inline"> lock</span>
+                    🔒<span className="hidden 2xl:inline"> lock</span>
                   </button>
                 </div>
               </motion.nav>
@@ -756,14 +825,16 @@ function Room({
                   onPickDiary(id);
                 }}
                 onClose={() => setShelf(false)}
+                onRemoved={(id) => {
+                  const rest = diaries.filter((d) => d.id !== id);
+                  if (rest.length) onPickDiary(rest[rest.length - 1].id);
+                  else router.replace("/create");
+                }}
               />
             )}
             {finding && phase === "open" && (
               <FindPanel
                 entries={layout.entries}
-                tabs={tabMarks}
-                rawTabs={marks.bookmarks.tabs}
-                ribbon={marks.bookmarks.ribbon}
                 currentPage={currentPage}
                 getText={() => writingRef.current?.entries() ?? []}
                 moods={moods}
@@ -772,14 +843,6 @@ function Room({
                   jumpTo(p);
                 }}
                 onSearchJump={searchJump}
-                onAddTab={addTab}
-                onDeleteTab={(id) =>
-                  void marks.write({
-                    ...marks.bookmarks,
-                    tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
-                  })
-                }
-                onRibbonHere={() => placeRibbon(currentPage)}
                 onClose={() => setFinding(false)}
               />
             )}
@@ -802,10 +865,11 @@ function Room({
         >
           {/* Fit-to-screen scale + centring: plain CSS (always applied, even on the first frame). */}
           <div
+            ref={stageBox}
             style={{
               position: "absolute",
-              left: `calc(50% - ${stageW / 2}px + ${shiftX * scale}px)`,
-              top: `calc(50% - ${H / 2}px)`,
+              left: `calc(50% - ${stageW / 2}px + ${shiftX * scale + dockInset / 2}px)`,
+              top: `calc(50% - ${H / 2}px - ${sheetUp ? vp.h * 0.22 : single && phase === "open" ? 30 : 0}px)`,
               width: stageW,
               height: H,
               transform: `scale(${scale})`,
@@ -840,14 +904,15 @@ function Room({
                 pos={pos}
                 onPosChange={setPos}
                 reducedMotion={reduce}
-                disabled={phase !== "open" || decorating !== null}
+                disabled={phase !== "open" || decorGroup !== null}
                 hideLeft={phase !== "open"}
                 pageContent={(i) => {
+                  if (i === 0 && editingKey === "front") return null;
                   if (i === 0 && !decor.pages.front?.elements.length)
                     return (
                       <button
                         type="button"
-                        onClick={() => setDecorating({ page: 0, html: "" })}
+                        onClick={openDecorator}
                         onPointerDown={(e) => e.stopPropagation()}
                         className="dd-invite absolute inset-0 grid place-items-center text-center"
                         aria-label="Decorate your front page"
@@ -869,7 +934,7 @@ function Room({
                     return (
                       <button
                         type="button"
-                        onClick={() => setDecorating({ page: 0, html: "" })}
+                        onClick={openDecorator}
                         onPointerDown={(e) => e.stopPropagation()}
                         className="group absolute inset-0 cursor-pointer text-left"
                         aria-label="Redecorate your front page"
@@ -880,19 +945,36 @@ function Room({
                         </span>
                       </button>
                     );
+                  const spanEls =
+                    i >= 1 && spreadKeyFor(i) !== editingKey
+                      ? decor.pages[spreadKeyFor(i)]?.elements
+                      : undefined;
+                  const spanLayer = spanEls?.length ? (
+                    <div
+                      className="pointer-events-none absolute top-0"
+                      style={{ left: i % 2 === 1 ? 0 : -W, width: 2 * W, height: H }}
+                    >
+                      <DecorView elements={spanEls} width={2 * W} />
+                    </div>
+                  ) : null;
                   if (i === 1)
                     return (
-                      <ContentsView
-                        entries={layout.entries}
-                        tabs={tabMarks}
-                        onJump={jumpTo}
-                      />
+                      <>
+                        {spanLayer}
+                        <ContentsView
+                          entries={layout.entries}
+                          tabs={tabMarks}
+                          onJump={jumpTo}
+                        />
+                      </>
                     );
-                  const els = decor.pages[pageKeyFor(i)]?.elements;
+                  const own = pageKeyFor(i) === editingKey ? undefined : decor.pages[pageKeyFor(i)]?.elements;
+                  const els = own;
                   const text = turning && snapshot && i >= FIRST_WRITING_PAGE;
-                  if (!els?.length && !text) return null;
+                  if (!els?.length && !spanLayer && !text) return null;
                   return (
                     <>
+                      {spanLayer}
                       {els?.length ? <DecorView elements={els} /> : null}
                       {text ? (
                         <ReadOnlyColumn html={snapshot} pageIndex={i} />
@@ -980,26 +1062,85 @@ function Room({
           </div>
         </div>
         <Above>
-          {decorating && pages[decorating.page] && (
-            <Decorator
-              initial={decor.pages[pageKeyFor(decorating.page)]?.elements ?? []}
-              owner={resolved.look.owner}
-              background={
-                <PaperPage page={pages[decorating.page]} side="right">
-                  {decorating.page >= FIRST_WRITING_PAGE ? (
-                    <ReadOnlyColumn
-                      html={decorating.html}
-                      pageIndex={decorating.page}
-                    />
-                  ) : null}
-                </PaperPage>
-              }
-              onSave={(els: DecorEl[]) =>
-                decor.save(pageKeyFor(decorating.page), els)
-              }
-              onClose={() => setDecorating(null)}
+          {phase === "open" && (
+            <Dock
+              active={dock}
+              onPick={(t) => {
+                if (t === "text") setEditorForTools(writingRef.current?.editor() ?? null);
+                setDock(t);
+              }}
+              canNewPage={currentPage >= FIRST_WRITING_PAGE}
+              onNewPage={() => writingRef.current?.newPage()}
             />
           )}
+          {phase === "open" && decorGroup && area && decor.loaded && (
+            <Decorator
+              key={decorKey}
+              group={decorGroup}
+              area={area}
+              width={spreadOn ? 2 * W : W}
+              spread={spreadOn}
+              initial={decor.pages[decorKey]?.elements ?? []}
+              owner={resolved.look.owner}
+              header={
+                canSpread ? (
+                  <div className="flex flex-wrap items-center gap-1 font-hand text-base" role="group" aria-label="What to decorate">
+                    {(
+                      [
+                        ["left", "◧ left page"],
+                        ["right", "right page ◨"],
+                        ["spread", "▭▭ full spread"],
+                      ] as const
+                    ).map(([t, label]) => (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={tgt === t}
+                        onClick={() => setTarget(t)}
+                        className={`rounded-full px-3 py-0.5 ${tgt === t ? "bg-ink text-paper" : "ring-1 ring-ink/15 hover:bg-ink/5"}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="font-hand text-base text-ink-soft">
+                    {decorPage === 0 ? "decorating your front page" : `decorating page ${decorPage + 1}`}
+                  </p>
+                )
+              }
+              onSave={(els: DecorEl[]) => decor.save(decorKey, els)}
+              onClose={() => setDock(null)}
+            />
+          )}
+          <AnimatePresence>
+            {phase === "open" && dock === "text" && (
+              <ToolDrawer key="text" title="Text & fonts" onClose={() => setDock(null)}>
+                <TextTools editor={editorForTools} />
+              </ToolDrawer>
+            )}
+            {phase === "open" && dock === "bookmarks" && (
+              <ToolDrawer key="bookmarks" title="Bookmarks" onClose={() => setDock(null)}>
+                <BookmarksPanel
+                  tabs={tabMarks}
+                  ribbon={marks.bookmarks.ribbon}
+                  currentPage={currentPage}
+                  onJump={(p) => {
+                    if (single) setDock(null);
+                    jumpTo(p);
+                  }}
+                  onSave={saveBookmark}
+                  onDelete={(id) =>
+                    void marks.write({
+                      ...marks.bookmarks,
+                      tabs: marks.bookmarks.tabs.filter((t) => t.id !== id),
+                    })
+                  }
+                  onRibbonHere={() => placeRibbon(currentPage)}
+                />
+              </ToolDrawer>
+            )}
+          </AnimatePresence>
           <AnimatePresence>
             {letters && <LettersPocket onClose={() => setLetters(false)} />}
             {tearing && (

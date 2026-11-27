@@ -253,7 +253,8 @@ export const WASHI: Washi[] = [
   { id: "cloud-blue", name: "Cloud blue", src: "/stickers/washi/cloud-blue.svg" },
 ];
 
-export type Frame = { id: string; name: string; src: string };
+/** spread: drawn for the 880×624 two-page "Full Spread" area (single-page frames are 440×624). */
+export type Frame = { id: string; name: string; src: string; spread?: boolean };
 
 export const FRAMES: Frame[] = [
   { id: "hand-dashed", name: "Hand dashed", src: "/stickers/frames/hand-dashed.svg" },
@@ -268,6 +269,22 @@ export const FRAMES: Frame[] = [
   { id: "vine-leaves", name: "Vine leaves", src: "/stickers/frames/vine-leaves.svg" },
   { id: "stars-and-moons", name: "Stars and moons", src: "/stickers/frames/stars-and-moons.svg" },
   { id: "vintage-stamp-edge", name: "Vintage stamp edge", src: "/stickers/frames/vintage-stamp-edge.svg" },
+  { id: "floral-corners-2", name: "Pressed floral corners", src: "/stickers/frames/floral-corners-2.svg" },
+  { id: "floral-corners-2-spread", name: "Pressed floral corners", src: "/stickers/frames/floral-corners-2-spread.svg", spread: true },
+  { id: "vintage-postage-stamp", name: "Vintage postage stamp", src: "/stickers/frames/vintage-postage-stamp.svg" },
+  { id: "vintage-postage-stamp-spread", name: "Vintage postage stamp", src: "/stickers/frames/vintage-postage-stamp-spread.svg", spread: true },
+  { id: "stitched-thread", name: "Stitched thread", src: "/stickers/frames/stitched-thread.svg" },
+  { id: "stitched-thread-spread", name: "Stitched thread", src: "/stickers/frames/stitched-thread-spread.svg", spread: true },
+  { id: "polaroid-frame", name: "Polaroid frame", src: "/stickers/frames/polaroid-frame.svg" },
+  { id: "polaroid-frame-spread", name: "Polaroid frame", src: "/stickers/frames/polaroid-frame-spread.svg", spread: true },
+  { id: "starlight", name: "Celestial starlight", src: "/stickers/frames/starlight.svg" },
+  { id: "starlight-spread", name: "Celestial starlight", src: "/stickers/frames/starlight-spread.svg", spread: true },
+  { id: "coquette-lace", name: "Coquette lace", src: "/stickers/frames/coquette-lace.svg" },
+  { id: "coquette-lace-spread", name: "Coquette lace", src: "/stickers/frames/coquette-lace-spread.svg", spread: true },
+  { id: "gingham-ribbon", name: "Gingham ribbon edge", src: "/stickers/frames/gingham-ribbon.svg" },
+  { id: "gingham-ribbon-spread", name: "Gingham ribbon edge", src: "/stickers/frames/gingham-ribbon-spread.svg", spread: true },
+  { id: "double-rule", name: "Minimalist double rule", src: "/stickers/frames/double-rule.svg" },
+  { id: "double-rule-spread", name: "Minimalist double rule", src: "/stickers/frames/double-rule-spread.svg", spread: true },
 ];
 
 export type Cutout = { id: string; name: string; src: string; w: number; h: number };

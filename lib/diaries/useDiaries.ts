@@ -59,6 +59,7 @@ export function useDiaryActions() {
   const vault = useVault();
   const createMut = useMutation(api.diaries.create);
   const updateMut = useMutation(api.diaries.update);
+  const removeMut = useMutation(api.diaries.remove);
 
   const create = useCallback(
     async (look: DiaryLook, after: string | null) => {
@@ -78,5 +79,8 @@ export function useDiaryActions() {
     [vault, updateMut],
   );
 
-  return { create, update };
+  /** Delete a diary with all its pages, decorations and bookmarks. */
+  const remove = useCallback((id: Id<"diaries">) => removeMut({ id }), [removeMut]);
+
+  return { create, update, remove };
 }

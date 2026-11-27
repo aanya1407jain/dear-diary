@@ -112,8 +112,10 @@ function Doodle({ el }: { el: DoodleEl }) {
 }
 
 /** Read-only decorations for one page (used on open pages and on turning pages). */
-export const DecorView = memo(function DecorView({ elements }: { elements: DecorEl[] }) {
-  const { W, H } = useGeometry();
+export const DecorView = memo(function DecorView({ elements, width }: { elements: DecorEl[]; /** canvas width (two pages for a spread) */ width?: number }) {
+  const geo = useGeometry();
+  const H = geo.H;
+  const W = width ?? geo.W;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0" style={{ width: W, height: H }}>
       {elements.map((el) => {

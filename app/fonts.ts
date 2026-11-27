@@ -1,5 +1,9 @@
 import {
   Caveat,
+  Cormorant_Garamond,
+  Courier_Prime,
+  Playfair_Display,
+  Quicksand,
   Fraunces,
   Homemade_Apple,
   Indie_Flower,
@@ -54,6 +58,35 @@ export const specialElite = Special_Elite({
   preload: false,
 });
 
+export const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["400", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
+  display: "swap",
+  preload: false,
+});
+export const playfair = Playfair_Display({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-playfair",
+  display: "swap",
+  preload: false,
+});
+export const courierPrime = Courier_Prime({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-courier-prime",
+  display: "swap",
+  preload: false,
+});
+export const quicksand = Quicksand({
+  subsets: ["latin"],
+  variable: "--font-quicksand",
+  display: "swap",
+  preload: false,
+});
+
 export const fontVariables = [
   fraunces,
   caveat,
@@ -62,6 +95,10 @@ export const fontVariables = [
   indieFlower,
   kalam,
   specialElite,
+  cormorant,
+  playfair,
+  courierPrime,
+  quicksand,
 ]
   .map((f) => f.variable)
   .join(" ");

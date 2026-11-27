@@ -3,6 +3,8 @@
 import { useRef } from "react";
 import { motion } from "motion/react";
 import { useGeometry } from "@/lib/book/geometry";
+import type { StickyTab } from "@/lib/diaries/useBookmarks";
+import { BookmarkTab, lookOf } from "@/components/bookmarks/BookmarkArt";
 
 type Common = {
   /** Book pages on screen (one in single mode, two in a spread). */
@@ -92,7 +94,7 @@ export function RibbonMarker({
   );
 }
 
-export type TabMark = { id: string; name: string; color: string; page: number };
+export type TabMark = Pick<StickyTab, "id" | "name" | "color" | "designId" | "font" | "textColor" | "orientation"> & { page: number };
 
 /**
  * Sticky tabs on the fore-edge. A tab sits on the side its page is on:
@@ -122,22 +124,22 @@ export function StickyTabs({ tabs, visiblePages, spineX, single, onJump }: Commo
             aria-label={`Tab: ${t.name}, page ${t.page + 1}`}
             title={t.name}
             whileHover={{ x: onRight ? 4 : -4 }}
-            className="pointer-events-auto absolute flex items-center overflow-hidden whitespace-nowrap font-hand text-[15px] leading-none text-[#3b2a4a]"
+            className="pointer-events-auto absolute overflow-hidden whitespace-nowrap leading-none"
             style={{
               top,
-              left: onRight ? edge - 6 : edge - 82 + 6,
-              width: 82,
-              height: 28,
-              padding: onRight ? "0 6px 0 14px" : "0 14px 0 6px",
-              justifyContent: onRight ? "flex-start" : "flex-end",
-              background: t.color,
+              left: onRight ? edge - 6 : edge - 96 + 6,
+              width: 104,
+              height: 30,
+              paddingLeft: onRight ? 8 : 0,
+              paddingRight: onRight ? 0 : 8,
+              filter: "drop-shadow(0 2px 2px rgba(0,0,0,.3))",
               borderRadius: onRight ? "0 8px 8px 0" : "8px 0 0 8px",
               boxShadow: here ? "0 1px 2px rgba(0,0,0,.25)" : "0 2px 4px rgba(0,0,0,.3)",
               opacity: here || t.page > hi || t.page < lo ? 1 : 0.9,
               zIndex: here ? 9 : 6,
             }}
           >
-            <span className="truncate">{t.name}</span>
+            <BookmarkTab look={lookOf(t)} uid={t.id} side={onRight ? "right" : "left"} />
           </motion.button>
         );
       })}

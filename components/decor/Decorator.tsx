@@ -5,6 +5,7 @@ import { Group, Image as KImage, Layer, Line, Path as KPath, Rect, Stage, Text a
 import type Konva from "konva";
 import { useConvex } from "convex/react";
 import { motion } from "motion/react";
+import { FONT_CHOICES } from "@/lib/fonts";
 import { useGeometry } from "@/lib/book/geometry";
 import { uploadPhoto } from "@/lib/decor/assets";
 import { QUOTES, TEMPLATES } from "@/lib/decor/templates";
@@ -27,16 +28,8 @@ const TOOLS: [Tool, string][] = [
   ["templates", "templates"],
 ];
 const INK_COLORS = ["#3b2a4a", "#23408e", "#c9487a", "#6a3d9a", "#8a5a3c", "#2f7a5a", "#d9435a", "#f2b84b", "#ffffff", "#f6b8c8"];
-const FONTS: (FontKey | "display")[] = ["casual", "cursive", "messy", "neat", "marker", "typewriter", "display"];
-const FONT_VAR: Record<string, string> = {
-  display: "--font-fraunces",
-  neat: "--font-patrick-hand",
-  cursive: "--font-homemade-apple",
-  messy: "--font-indie-flower",
-  casual: "--font-caveat",
-  marker: "--font-kalam",
-  typewriter: "--font-special-elite",
-};
+const FONTS = FONT_CHOICES.map((f) => f.key) as TextEl["font"][];
+const FONT_VAR: Record<string, string> = Object.fromEntries(FONT_CHOICES.map((f) => [f.key, f.cssVar]));
 
 /** Canvas can't read CSS variables, so resolve next/font's real family names once. */
 function useCanvasFonts() {
@@ -226,21 +219,47 @@ function scatter(W: number, H: number) {
 
 // ───────── the decorator ─────────
 
+export type DecorGroup = "decorate" | "borders" | "templates";
+export type DecorArea = { left: number; top: number; scale: number };
+
+const GROUP_TOOLS: Record<DecorGroup, Tool[]> = {
+  decorate: ["stickers", "cutouts", "washi", "text", "photo", "draw"],
+  borders: ["frames"],
+  templates: ["templates"],
+};
+const GROUP_TITLE: Record<DecorGroup, string> = { decorate: "Decorate", borders: "Borders & frames", templates: "Templates" };
+
+/**
+ * Decorate right on the open diary: the canvas sits exactly over the page
+ * (or the whole spread), the tools live in a side drawer, and every change
+ * saves itself.
+ */
 export function Decorator({
   initial,
-  background,
   owner,
+  group,
+  area,
+  width,
+  spread,
+  header,
   onSave,
   onClose,
 }: {
   initial: DecorEl[];
-  /** The page itself (paper + any writing), drawn under the canvas. */
-  background: ReactNode;
   owner?: string;
+  group: DecorGroup;
+  /** Where the decorated area is on screen (top-left corner + book scale). */
+  area: DecorArea;
+  /** Canvas width in page units: one page, or two for a full spread. */
+  width: number;
+  spread: boolean;
+  /** Page / spread picker shown at the top of the drawer. */
+  header?: ReactNode;
   onSave: (els: DecorEl[]) => Promise<void>;
   onClose: () => void;
 }) {
-  const { W, H } = useGeometry();
+  const { H } = useGeometry();
+  const W = width;
   const fonts = useCanvasFonts();
   const client = useConvex();
   const vault = useVault();
@@ -249,11 +268,12 @@ export function Decorator({
   // Never read past the ends of the history, whatever order updates land in.
   const els = history[Math.max(0, Math.min(at, history.length - 1))] ?? [];
   const [selected, setSelected] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool>("stickers");
+  const [tool, setTool] = useState<Tool>(GROUP_TOOLS[group][0]);
+  const tools = TOOLS.filter(([t]) => GROUP_TOOLS[group].includes(t));
   const [pack, setPack] = useState(STICKER_PACKS[0].id);
   const [brush, setBrush] = useState<Brush>("pen");
   const [color, setColor] = useState(INK_COLORS[0]);
-  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState("changes save by themselves");
   const [busy, setBusy] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const drawing = useRef<DoodleEl | null>(null);
@@ -261,16 +281,7 @@ export function Decorator({
   const trRef = useRef<Konva.Transformer>(null);
   const stageRef = useRef<Konva.Stage>(null);
 
-  // Fit the page in the space left by the toolbar.
-  const [vp, setVp] = useState({ w: 1200, h: 800 });
-  useEffect(() => {
-    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
-    on();
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, []);
-  const wide = vp.w >= 900;
-  const k = Math.min(wide ? (vp.w - 420) / W : (vp.w - 24) / W, wide ? (vp.h - 90) / H : (vp.h * 0.56) / H, 1.4);
+  const k = area.scale;
 
   const atRef = useRef(0);
   useEffect(() => {
@@ -287,6 +298,35 @@ export function Decorator({
     setAt(() => atRef.current);
   }, []);
   const commit = useCallback((next: DecorEl[]) => update(() => next), [update]);
+
+  // Every change saves itself (a moment after you stop), and anything still
+  // pending is saved when the drawer closes.
+  const saveRef = useRef(onSave);
+  useEffect(() => {
+    saveRef.current = onSave;
+  }, [onSave]);
+  const pending = useRef<DecorEl[] | null>(null);
+  const firstEls = useRef(els);
+  const flush = useCallback(async () => {
+    const next = pending.current;
+    pending.current = null;
+    if (!next) return;
+    try {
+      await saveRef.current(next);
+      setSaved("saved ✓");
+    } catch {
+      pending.current = next;
+      setSaved("couldn't save yet, will retry");
+    }
+  }, []);
+  useEffect(() => {
+    if (els === firstEls.current) return;
+    pending.current = els;
+    setSaved("saving…");
+    const t = setTimeout(() => void flush(), 700);
+    return () => clearTimeout(t);
+  }, [els, flush]);
+  useEffect(() => () => void flush(), [flush]);
   const patch = (id: string, p: Partial<DecorEl>) => commit(els.map((e) => (e.id === id ? ({ ...e, ...p } as DecorEl) : e)));
   const center = () => scatter(W, H);
   const add = (el: DecorEl) => {
@@ -395,36 +435,28 @@ export function Decorator({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="fixed inset-0 z-[70] flex flex-col bg-[rgba(20,12,8,.92)] md:flex-row"
-      role="dialog"
-      aria-label="Decorate this page"
-    >
-      {/* canvas */}
-      <div className="relative grid flex-1 place-items-center p-3">
-        <div
-          className="relative"
-          style={{ width: W * k, height: H * k, outline: dropping ? "3px dashed #f2b866" : undefined, outlineOffset: 6 }}
-          onDragOver={(e) => {
-            if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
-              e.preventDefault();
-              setDropping(true);
-            }
-          }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={(e) => {
+    <>
+      {/* the canvas, right over the page(s) */}
+      <div
+        className="fixed z-[45]"
+        role="region"
+        aria-label={spread ? "Decorating the whole spread" : "Decorating this page"}
+        style={{ left: area.left, top: area.top, width: W * k, height: H * k, outline: dropping ? "3px dashed #f2b866" : "2px dashed rgba(201,72,122,.55)", outlineOffset: 4, borderRadius: 4 }}
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
             e.preventDefault();
-            setDropping(false);
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            const at = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
-            Array.from(e.dataTransfer.files).forEach((f, i) => void addPhotoFile(f, { x: at.x + i * 24, y: at.y + i * 24 }));
-          }}
-        >
-          <div className="pointer-events-none absolute left-0 top-0" style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0" }}>
-            {background}
-          </div>
+            setDropping(true);
+          }
+        }}
+        onDragLeave={() => setDropping(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDropping(false);
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          const at = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+          Array.from(e.dataTransfer.files).forEach((f, i) => void addPhotoFile(f, { x: at.x + i * 24, y: at.y + i * 24 }));
+        }}
+      >
           <Stage
             ref={stageRef}
             width={W * k}
@@ -482,40 +514,39 @@ export function Decorator({
               />
             </Layer>
           </Stage>
-        </div>
       </div>
 
-      {/* toolbar */}
-      <aside className="paper relative flex max-h-[44dvh] w-full flex-col md:max-h-none md:w-[400px]">
-        <div className="flex items-center justify-between gap-2 border-b border-ink/10 px-4 py-2 font-hand text-lg">
-          <button onClick={onClose} className="text-ink-soft hover:text-ink">
-            cancel
-          </button>
-          <div className="flex items-center gap-1">
-            <button aria-label="Undo" disabled={at === 0} onClick={() => setAt((a) => Math.max(0, a - 1))} className="px-2 text-xl disabled:opacity-30">
+      {/* the drawer beside the dock */}
+      <motion.aside
+        initial={{ opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        className="dd-drawer paper fixed z-[46] flex flex-col"
+        aria-label={GROUP_TITLE[group]}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-ink/10 px-4 py-2">
+          <h2 className="font-display text-xl italic text-ink">{GROUP_TITLE[group]}</h2>
+          <div className="flex items-center gap-1 font-hand text-lg">
+            <button aria-label="Undo" title="undo (Ctrl+Z)" disabled={at === 0} onClick={() => setAt((a) => Math.max(0, a - 1))} className="px-2 text-xl disabled:opacity-30">
               ↶
             </button>
-            <button aria-label="Redo" disabled={at >= history.length - 1} onClick={() => setAt((a) => Math.min(history.length - 1, a + 1))} className="px-2 text-xl disabled:opacity-30">
+            <button aria-label="Redo" title="redo (Ctrl+Shift+Z)" disabled={at >= history.length - 1} onClick={() => setAt((a) => Math.min(history.length - 1, a + 1))} className="px-2 text-xl disabled:opacity-30">
               ↷
             </button>
-          </div>
-          <button
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true);
-              try {
-                await onSave(els);
+            <button
+              onClick={async () => {
+                await flush();
                 onClose();
-              } catch {
-                setSaving(false);
-                setBusy("couldn't save, try again");
-              }
-            }}
-            className="rounded-full bg-accent px-4 py-0.5 text-accent-ink disabled:opacity-60"
-          >
-            {saving ? "sticking…" : "done ✓"}
-          </button>
+              }}
+              className="ml-1 rounded-full bg-accent px-3 py-0.5 text-accent-ink"
+            >
+              done ✓
+            </button>
+          </div>
         </div>
+        {header && <div className="border-b border-ink/10 px-4 py-2">{header}</div>}
+        <p className="px-4 pt-1 font-hand text-sm text-ink-soft" aria-live="polite">
+          {busy ?? saved}
+        </p>
 
         {sel && sel.type !== "doodle" && sel.type !== "frame" && (
           <div className="flex flex-wrap items-center gap-1 border-b border-ink/10 px-3 py-1.5 font-hand text-base">
@@ -541,8 +572,9 @@ export function Decorator({
           </div>
         )}
 
-        <nav className="flex gap-1 overflow-x-auto px-3 pt-2" aria-label="Tools">
-          {TOOLS.map(([t, label]) => (
+        {tools.length > 1 && (
+        <nav className="flex flex-wrap gap-1 px-3 pt-2" aria-label="Tools">
+          {tools.map(([t, label]) => (
             <button
               key={t}
               onClick={() => {
@@ -556,6 +588,7 @@ export function Decorator({
             </button>
           ))}
         </nav>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           {tool === "stickers" && (
@@ -686,12 +719,13 @@ export function Decorator({
 
           {tool === "frames" && (
             <div className="grid grid-cols-2 gap-3">
-              {FRAMES.map((f) => (
+              {FRAMES.filter((f) => Boolean((f as { spread?: boolean }).spread) === spread).map((f) => (
                 <button
                   key={f.id}
                   aria-label={`Use the ${f.name} border`}
                   onClick={() => commit([...els.filter((e) => e.type !== "frame"), { id: newId(), type: "frame", src: f.src }])}
-                  className="aspect-[440/624] rounded-md bg-[var(--paper)] ring-1 ring-ink/10 hover:ring-ink/40"
+                  title={f.name}
+                  className={`${spread ? "col-span-2 aspect-[880/624]" : "aspect-[440/624]"} rounded-md bg-[var(--paper)] ring-1 ring-ink/10 hover:ring-ink/40`}
                   style={{ backgroundImage: `url(${f.src})`, backgroundSize: "contain" }}
                 />
               ))}
@@ -713,14 +747,14 @@ export function Decorator({
                   className="rounded-xl p-3 text-left font-hand text-xl ring-1 ring-ink/15 hover:bg-ink/5"
                 >
                   {t.name}
-                  <span className="block font-sans text-xs text-ink-soft">replaces this page&apos;s stickers</span>
+                  <span className="block font-sans text-xs text-ink-soft">{spread ? "replaces this spread's decorations" : "replaces this page's decorations"}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
-      </aside>
-    </motion.div>
+      </motion.aside>
+    </>
   );
 }
 
