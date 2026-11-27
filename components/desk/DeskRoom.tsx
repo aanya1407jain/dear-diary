@@ -16,6 +16,7 @@ import {
 import { useBookmarks } from "@/lib/diaries/useBookmarks";
 import { findInEntry } from "@/lib/editor/find";
 import { Bookshelf } from "./Bookshelf";
+import { SignOutDialog } from "@/components/auth/SignOut";
 import { LettersPocket } from "@/components/letters/LettersPocket";
 import { TearOutDialog } from "@/components/letgo/TearOutDialog";
 import {
@@ -225,6 +226,8 @@ function Room({
   });
   const [finding, setFinding] = useState(false);
   const [shelf, setShelf] = useState(false);
+  /** The "sign out?" note on the desk. */
+  const [leaving, setLeaving] = useState(false);
   const [letters, setLetters] = useState(false);
   const [moods, setMoods] = useState<Record<string, string>>({});
   const [tearing, setTearing] = useState<{
@@ -788,14 +791,45 @@ function Room({
           </AnimatePresence>
 
           {phase === "closed" && (
-            <button
-              onClick={() => setShelf(true)}
-              className="dd-glass dd-glass-btn absolute right-3 top-3 z-40 font-hand text-xl sm:right-5 sm:top-4"
-              aria-label="Open your bookshelf"
+            <nav
+              aria-label="Desk"
+              className="dd-glass absolute right-3 top-3 z-40 flex items-center font-hand text-lg sm:right-5 sm:top-4 sm:text-xl"
             >
-              📚 bookshelf
-            </button>
+              <button
+                onClick={() => setShelf(true)}
+                className="dd-glass-btn"
+                aria-label="Open your bookshelf"
+                title="bookshelf"
+              >
+                📚<span className="hidden sm:inline"> bookshelf</span>
+              </button>
+              <Link
+                href="/settings"
+                className="dd-glass-btn"
+                aria-label="Settings"
+                title="settings"
+              >
+                ⚙<span className="hidden sm:inline"> settings</span>
+              </Link>
+              <button
+                onClick={() => vault.lock()}
+                className="dd-glass-btn"
+                aria-label="Lock the diary"
+                title="lock"
+              >
+                🔒<span className="hidden sm:inline"> lock</span>
+              </button>
+              <button
+                onClick={() => setLeaving(true)}
+                className="dd-glass-btn"
+                aria-label="Sign out of your account"
+                title="sign out"
+              >
+                ⎋ sign out
+              </button>
+            </nav>
           )}
+          {leaving && <SignOutDialog onClose={() => setLeaving(false)} />}
           <AnimatePresence>
             {shelf && (
               <Bookshelf
