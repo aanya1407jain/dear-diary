@@ -76,3 +76,8 @@ export async function clearAllLocalData() {
 export async function dropAllOutbox(uid: string) {
   await (await db()).delete("outbox", uid);
 }
+
+/** How many saves are still waiting to reach the cloud (0 = everything is synced). */
+export async function pendingSaves(): Promise<number> {
+  return (await db()).count("outbox");
+}

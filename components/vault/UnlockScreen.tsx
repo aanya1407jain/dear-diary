@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthShell, Alert, Field, InkButton } from "@/components/auth/AuthShell";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { PinPad } from "./PinPad";
+import { SignOutButton } from "@/components/auth/SignOut";
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 
@@ -79,6 +80,9 @@ function QuickUnlock({ onUsePassphrase }: { onUsePassphrase: () => void }) {
         <button type="button" onClick={onUsePassphrase} className="block w-full text-center font-hand text-lg text-ink-soft hover:text-ink">
           use my passphrase instead
         </button>
+        <div className="text-center font-hand text-lg text-ink-soft">
+          not you? <SignOutButton compact />
+        </div>
       </div>
     </AuthShell>
   );
@@ -95,12 +99,17 @@ function PassphraseUnlock({ onUseQuick }: { onUseQuick?: () => void }) {
       title="Open your diary"
       note="what's the magic sentence?"
       footer={
-        <p>
-          forgot it?{" "}
-          <Link href="/recover" className="underline decoration-wavy underline-offset-4">
-            use your 24 recovery words
-          </Link>
-        </p>
+        <div>
+          <p>
+            forgot it?{" "}
+            <Link href="/recover" className="underline decoration-wavy underline-offset-4">
+              use your 24 recovery words
+            </Link>
+          </p>
+          <div className="mt-2">
+            not you? <SignOutButton compact />
+          </div>
+        </div>
       }
     >
       <form

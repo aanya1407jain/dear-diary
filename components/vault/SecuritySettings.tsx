@@ -7,6 +7,7 @@ import { MIN_PASSPHRASE_LENGTH } from "@/lib/crypto/keys";
 import { forgetDevice, removeBiometrics, removePin, setPrefs } from "@/lib/vault/device";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { QuickLockSetup } from "./QuickLockSetup";
+import { SignOutButton } from "@/components/auth/SignOut";
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 
@@ -226,6 +227,11 @@ export function SecuritySettings() {
 
       <Section title="Diary passphrase">
         <ChangePassphrase />
+      </Section>
+
+      <Section title="Account">
+        <p className="text-lg text-ink-soft">Your account only syncs your diary. It can&apos;t open it; only your passphrase can.</p>
+        <SignOutButton />
       </Section>
     </AuthShell>
   );
