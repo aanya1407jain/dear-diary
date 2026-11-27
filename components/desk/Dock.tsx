@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useReducer, type ReactNode } from "react";
 import { motion } from "motion/react";
 import type { Editor } from "@tiptap/react";
@@ -20,7 +21,7 @@ const ITEMS: { id: DockTool; icon: string; label: string; hint: string }[] = [
  * its name on it. Picking one opens its drawer beside the dock; the diary
  * stays open and visible.
  */
-export function Dock({ active, onPick, onNewPage, canNewPage }: { active: DockTool | null; onPick: (t: DockTool | null) => void; onNewPage: () => void; canNewPage: boolean }) {
+export function Dock({ active, onPick, onNewPage, canNewPage, customiseHref }: { active: DockTool | null; onPick: (t: DockTool | null) => void; onNewPage: () => void; canNewPage: boolean; customiseHref: string }) {
   return (
     <motion.nav
       initial={{ opacity: 0, x: -12 }}
@@ -52,6 +53,12 @@ export function Dock({ active, onPick, onNewPage, canNewPage }: { active: DockTo
           <span className="text-[13px] leading-tight">New page</span>
         </button>
       )}
+      <Link href={customiseHref} title="Diary look: cover, colours, paper, ink, ribbon" className="dd-dock-btn">
+        <span className="text-xl leading-none" aria-hidden>
+          🎨
+        </span>
+        <span className="text-[13px] leading-tight">Diary look</span>
+      </Link>
     </motion.nav>
   );
 }

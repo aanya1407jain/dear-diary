@@ -735,18 +735,7 @@ function Room({
                     aria-label="Find a page: calendar and search"
                     title="find"
                   >
-                    🔍<span className="hidden 2xl:inline"> find</span>
-                  </button>
-                  <button
-                    onClick={() =>
-                      setDock((d) => (d === "bookmarks" ? null : "bookmarks"))
-                    }
-                    className="dd-glass-btn"
-                    aria-label="Bookmarks"
-                    aria-pressed={dock === "bookmarks"}
-                    title="bookmarks"
-                  >
-                    🎀<span className="hidden 2xl:inline"> bookmarks</span>
+                    🔍<span className="hidden lg:inline"> find</span>
                   </button>
                   <button
                     onClick={() => setLetters(true)}
@@ -754,7 +743,7 @@ function Room({
                     aria-label="Unsent letters"
                     title="letters"
                   >
-                    ✉<span className="hidden 2xl:inline"> letters</span>
+                    ✉<span className="hidden lg:inline"> letters</span>
                   </button>
                   {currentPage >= FIRST_WRITING_PAGE && (
                     <button
@@ -774,24 +763,16 @@ function Room({
                       aria-label="Tear out or burn this day"
                       title="let go"
                     >
-                      🔥<span className="hidden 2xl:inline"> let go</span>
+                      🔥<span className="hidden lg:inline"> let go</span>
                     </button>
                   )}
-                  <Link
-                    href={`/create?edit=${diary.id}`}
-                    className="dd-glass-btn"
-                    aria-label="Customise this diary"
-                    title="customise"
-                  >
-                    🎨<span className="hidden 2xl:inline"> customise</span>
-                  </Link>
                   <Link
                     href="/settings"
                     className="dd-glass-btn"
                     aria-label="Settings"
                     title="settings"
                   >
-                    ⚙<span className="hidden 2xl:inline"> settings</span>
+                    ⚙<span className="hidden lg:inline"> settings</span>
                   </Link>
                   <button
                     onClick={() => vault.lock()}
@@ -799,7 +780,7 @@ function Room({
                     aria-label="Lock the diary"
                     title="lock"
                   >
-                    🔒<span className="hidden 2xl:inline"> lock</span>
+                    🔒<span className="hidden lg:inline"> lock</span>
                   </button>
                 </div>
               </motion.nav>
@@ -1070,6 +1051,7 @@ function Room({
                 setDock(t);
               }}
               canNewPage={currentPage >= FIRST_WRITING_PAGE}
+              customiseHref={`/create?edit=${diary.id}`}
               onNewPage={() => writingRef.current?.newPage()}
             />
           )}
