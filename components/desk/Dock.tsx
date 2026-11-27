@@ -6,11 +6,12 @@ import { motion } from "motion/react";
 import type { Editor } from "@tiptap/react";
 import { FONT_CHOICES, fontStack } from "@/lib/fonts";
 
-export type DockTool = "text" | "decorate" | "borders" | "templates" | "bookmarks";
+export type DockTool = "text" | "decorate" | "photos" | "borders" | "templates" | "bookmarks";
 
 const ITEMS: { id: DockTool; icon: string; label: string; hint: string }[] = [
   { id: "text", icon: "Aa", label: "Text & fonts", hint: "fonts, ink colour, highlighter" },
-  { id: "decorate", icon: "✿", label: "Decorate", hint: "stickers, cutouts, washi, photos, doodles" },
+  { id: "decorate", icon: "✿", label: "Decorate", hint: "stickers, cutouts, washi, words, doodles" },
+  { id: "photos", icon: "📷", label: "Photos", hint: "add photos from your phone or computer" },
   { id: "borders", icon: "▢", label: "Borders", hint: "page borders & frames" },
   { id: "templates", icon: "▤", label: "Templates", hint: "ready-made page layouts" },
   { id: "bookmarks", icon: "🔖", label: "Bookmarks", hint: "make & find bookmarks" },

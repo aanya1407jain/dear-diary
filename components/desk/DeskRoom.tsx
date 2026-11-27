@@ -291,7 +291,7 @@ function Room({
   /** What the decorator works on in a two-page view. */
   const [target, setTarget] = useState<"left" | "right" | "spread">("right");
   const decorGroup: DecorGroup | null =
-    dock === "decorate" || dock === "borders" || dock === "templates"
+    dock === "decorate" || dock === "photos" || dock === "borders" || dock === "templates"
       ? dock
       : null;
   const openDecorator = () => {

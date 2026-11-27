@@ -22,7 +22,7 @@ const TOOLS: [Tool, string][] = [
   ["cutouts", "cutouts"],
   ["washi", "washi"],
   ["text", "words"],
-  ["photo", "polaroid"],
+  ["photo", "photos"],
   ["draw", "doodle"],
   ["frames", "borders"],
   ["templates", "templates"],
@@ -219,15 +219,16 @@ function scatter(W: number, H: number) {
 
 // ───────── the decorator ─────────
 
-export type DecorGroup = "decorate" | "borders" | "templates";
+export type DecorGroup = "decorate" | "photos" | "borders" | "templates";
 export type DecorArea = { left: number; top: number; scale: number };
 
 const GROUP_TOOLS: Record<DecorGroup, Tool[]> = {
   decorate: ["stickers", "cutouts", "washi", "text", "photo", "draw"],
+  photos: ["photo"],
   borders: ["frames"],
   templates: ["templates"],
 };
-const GROUP_TITLE: Record<DecorGroup, string> = { decorate: "Decorate", borders: "Borders & frames", templates: "Templates" };
+const GROUP_TITLE: Record<DecorGroup, string> = { decorate: "Decorate", photos: "Photos", borders: "Borders & frames", templates: "Templates" };
 
 /**
  * Decorate right on the open diary: the canvas sits exactly over the page
@@ -268,7 +269,9 @@ export function Decorator({
   // Never read past the ends of the history, whatever order updates land in.
   const els = history[Math.max(0, Math.min(at, history.length - 1))] ?? [];
   const [selected, setSelected] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool>(GROUP_TOOLS[group][0]);
+  // The tool you picked, as long as it belongs to the open tab; otherwise that tab's first tool.
+  const [picked, setTool] = useState<Tool>(GROUP_TOOLS[group][0]);
+  const tool: Tool = GROUP_TOOLS[group].includes(picked) ? picked : GROUP_TOOLS[group][0];
   const tools = TOOLS.filter(([t]) => GROUP_TOOLS[group].includes(t));
   const [pack, setPack] = useState(STICKER_PACKS[0].id);
   const [brush, setBrush] = useState<Brush>("pen");
