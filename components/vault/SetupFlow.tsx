@@ -7,6 +7,7 @@ import { AuthShell, Alert, Field, InkButton } from "@/components/auth/AuthShell"
 import { MIN_PASSPHRASE_LENGTH } from "@/lib/crypto/keys";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { QuickLockSetup } from "./QuickLockSetup";
+import { useAccountEmail } from "@/components/auth/AccountEmail";
 
 type Step = "intro" | "passphrase" | "words" | "confirm" | "quicklock";
 
@@ -158,7 +159,7 @@ function ChoosePassphrase({ onDone }: { onDone: (p: string) => Promise<void> }) 
   );
 }
 
-function recoveryCardText(words: string[]) {
+function recoveryCardText(words: string[], email?: string | null) {
   const lines = words.map((w, i) => `${String(i + 1).padStart(2, " ")}. ${w}`);
   return [
     "DEAR DIARY — RECOVERY WORDS",
@@ -167,6 +168,7 @@ function recoveryCardText(words: string[]) {
     "With these words you can open your diary if you forget your passphrase.",
     "Without them and your passphrase, nobody can recover it. Not even us.",
     "",
+    ...(email ? [`Account email (for logging in): ${email}`, ""] : []),
     ...lines,
     "",
   ].join("\n");
@@ -174,9 +176,10 @@ function recoveryCardText(words: string[]) {
 
 function ShowWords({ words, onNext }: { words: string[]; onNext: () => void }) {
   const [saved, setSaved] = useState(false);
+  const email = useAccountEmail();
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([recoveryCardText(words)], { type: "text/plain" }));
+    const url = URL.createObjectURL(new Blob([recoveryCardText(words, email)], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "dear-diary-recovery-card.txt";
@@ -194,6 +197,11 @@ function ShowWords({ words, onNext }: { words: string[]; onNext: () => void }) {
           </li>
         ))}
       </ol>
+      {email && (
+        <p className="mt-4 font-hand text-lg leading-6 text-ink-soft">
+          your account email: <span className="break-all font-sans text-[0.8em] text-ink">{email}</span>
+        </p>
+      )}
       <div className="mt-5 flex gap-4 font-hand text-lg print:hidden">
         <button type="button" onClick={download} className="text-ink-soft underline decoration-wavy underline-offset-4 hover:text-ink">
           download card

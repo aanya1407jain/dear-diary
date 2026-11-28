@@ -4,10 +4,13 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { moodEmoji } from "@/lib/mood";
 
-export const longDate = (isoDay: string) =>
-  new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
-    new Date(`${isoDay}T12:00:00`),
-  );
+export const longDate = (isoDay: string) => {
+  const on = new Date(`${isoDay}T12:00:00`);
+  const say = (weekday: "long" | "short") => new Intl.DateTimeFormat("en-IN", { weekday, day: "numeric", month: "long", year: "numeric" }).format(on);
+  // The heading has one line. "Wednesday, 30 September 2026" doesn't fit it, so long ones say "Wed".
+  const full = say("long");
+  return full.length > 24 ? say("short") : full;
+};
 
 /** Local calendar day, e.g. "2026-11-26". */
 export const todayIso = () => {

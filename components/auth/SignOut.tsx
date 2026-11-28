@@ -6,6 +6,7 @@ import { clearPhotoCache } from "@/lib/decor/assets";
 import { clearAllLocalData, pendingSaves } from "@/lib/sync/store";
 import { forgetDevice } from "@/lib/vault/device";
 import { useVault } from "@/lib/vault/VaultProvider";
+import { SignedInAs } from "./AccountEmail";
 
 /**
  * Sign out of the account on this device. Locks the diary first (saving the
@@ -65,6 +66,7 @@ function SignOutConfirm({ onCancel }: { onCancel: () => void }) {
       ) : (
         <p>Sign out on this device? It will forget your PIN and its saved copy of your pages. Your diary stays safe in the cloud; to come back you need your account login and your diary passphrase.</p>
       )}
+      <SignedInAs className="text-ink-soft" />
       {failed && <p className="text-[#a2342f]">Couldn&apos;t sign out. Check your connection and try again.</p>}
       <div className="flex flex-wrap gap-3 pt-1">
         <button type="button" disabled={busy} onClick={() => void go(unsynced > 0)} className="rounded-full bg-[#a2342f] px-4 py-0.5 text-paper disabled:opacity-60">

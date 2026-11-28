@@ -8,6 +8,7 @@ import { forgetDevice, removeBiometrics, removePin, setPrefs } from "@/lib/vault
 import { useVault } from "@/lib/vault/VaultProvider";
 import { QuickLockSetup } from "./QuickLockSetup";
 import { SignOutButton } from "@/components/auth/SignOut";
+import { SignedInAs } from "@/components/auth/AccountEmail";
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 
@@ -230,6 +231,7 @@ export function SecuritySettings() {
       </Section>
 
       <Section title="Account">
+        <SignedInAs className="text-xl text-ink-soft" />
         <p className="text-lg text-ink-soft">Your account only syncs your diary. It can&apos;t open it; only your passphrase can.</p>
         <SignOutButton />
       </Section>

@@ -207,7 +207,8 @@ body {
   break-after: avoid;
   user-select: none;
   cursor: default;
-  white-space: nowrap;
+  /* The editor's own stylesheet resets this on non-editable nodes: insist. */
+  white-space: nowrap !important;
   transform: rotate(-1.2deg);
   transform-origin: left center;
 }

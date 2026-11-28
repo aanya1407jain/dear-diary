@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthShell, Alert, Field, InkButton } from "@/components/auth/AuthShell";
 import { useVault } from "@/lib/vault/VaultProvider";
 import { PinPad } from "./PinPad";
+import { SignedInAs } from "@/components/auth/AccountEmail";
 import { SignOutButton } from "@/components/auth/SignOut";
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
@@ -81,6 +82,7 @@ function QuickUnlock({ onUsePassphrase }: { onUsePassphrase: () => void }) {
           use my passphrase instead
         </button>
         <div className="text-center font-hand text-lg text-ink-soft">
+          <SignedInAs masked />
           not you? <SignOutButton compact />
         </div>
       </div>
@@ -107,6 +109,7 @@ function PassphraseUnlock({ onUseQuick }: { onUseQuick?: () => void }) {
             </Link>
           </p>
           <div className="mt-2">
+            <SignedInAs masked />
             not you? <SignOutButton compact />
           </div>
         </div>
