@@ -123,7 +123,7 @@ export function Hero() {
               <div className="absolute top-0" style={{ left: W, width: W, height: H, boxShadow: "0 30px 60px -20px rgba(0,0,0,.6)" }}>
                 <Leaf side="front">
                   <p className="font-display text-[46px] italic leading-tight">nobody will read this.</p>
-                  <p className="mt-4 font-hand text-[28px] leading-8 text-ink/80">not your mummy, not your bhai, not your ex. not even us.</p>
+                  <p className="mt-4 font-hand text-[28px] leading-8 text-ink/80">not your mummy, not your bhai, not your boyfriend, not your friends. not even us.</p>
                   <Link href="/signup" className="mt-8 self-start rounded-[14px_18px_12px_20px] bg-accent px-6 py-2 font-hand text-3xl text-accent-ink shadow-[0_4px_0_rgba(0,0,0,.25)]">
                     start writing
                   </Link>

@@ -163,7 +163,7 @@ export function Privacy() {
               <span className="font-hand text-2xl text-[#f6b8c8]">2. locked before it leaves.</span> Every word, sticker and photo is encrypted on your device first.
             </li>
             <li>
-              <span className="font-hand text-2xl text-[#f6b8c8]">3. we only ever hold the scramble.</span> Not mummy, not your bhai, not your ex, not a hacker, not us.
+              <span className="font-hand text-2xl text-[#f6b8c8]">3. we only ever hold the scramble.</span> Not mummy, not your bhai, not your boyfriend, not your friends, not a hacker, not us.
             </li>
           </ol>
           <p className="mt-8 font-hand text-xl leading-7 text-paper/60">
