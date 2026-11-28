@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Group, Image as KImage, Layer, Line, Path as KPath, Rect, Stage, Text as KText, Transformer } from "react-konva";
 import type Konva from "konva";
+import KonvaCore from "konva";
 import { useConvex } from "convex/react";
 import { motion } from "motion/react";
 import { FONT_CHOICES } from "@/lib/fonts";
@@ -15,6 +16,10 @@ import { useVault } from "@/lib/vault/VaultProvider";
 import type { FontKey } from "@/themes";
 import { POLAROID, TAPE, usePhoto, WASHI_CLIP } from "./DecorView";
 import { OUTLINED, PHOTO_FRAMES, shapePath, type PhotoFrame } from "@/lib/decor/photoShapes";
+
+// Phone screens are 3x: drawing the canvas at 3x makes dragging stickers stutter,
+// and 2x looks the same.
+if (typeof window !== "undefined") KonvaCore.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
 type Tool = "stickers" | "cutouts" | "washi" | "text" | "photo" | "draw" | "frames" | "templates";
 const TOOLS: [Tool, string][] = [

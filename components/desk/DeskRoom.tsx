@@ -429,32 +429,42 @@ function Room({
     [vault, saveWithKey],
   );
 
-  // Edits made on another device show up here (unless you're mid-sentence).
-  useEffect(
-    () =>
-      subscribe((remote: Entry[]) => {
-        const ed = writingRef.current?.editor();
-        if (!ed || typingRef.current) return;
-        const local = entriesFromDoc(ed.getJSON());
-        const known = new Set(remote.map((e) => e.uid));
-        const merged = withToday([
-          ...remote,
-          ...local.filter((e) => !known.has(e.uid)),
-        ]);
-        const head = ed.state.selection.head;
-        ed.chain()
-          .command(({ tr }) => {
-            tr.setMeta("allowDateline", true).setMeta("addToHistory", false);
-            return true;
-          })
-          .setContent(docFromEntries(merged), { emitUpdate: false })
-          .run();
-        ed.commands.setTextSelection(
-          Math.min(head, ed.state.doc.content.size - 1),
-        );
-      }),
-    [subscribe],
-  );
+  // Edits made on another device show up here. Mid-sentence they wait: the
+  // newer copy is put in as soon as you pause, never dropped.
+  const { save: saveEntries, takeForEditor } = sync;
+  const remoteWaiting = useRef(false);
+  const applyRemote = useCallback(() => {
+    const ed = writingRef.current?.editor();
+    if (!ed) return; // diary shut: the editor takes the newest copy when it opens
+    if (typingRef.current) {
+      remoteWaiting.current = true;
+      return;
+    }
+    remoteWaiting.current = false;
+    // Hand over anything written since the last save first, so it is folded
+    // into the newer copy instead of being replaced by it.
+    const local = entriesFromDoc(ed.getJSON());
+    saveEntries(local);
+    const all = takeForEditor();
+    const have = new Set(all.map((e) => e.uid));
+    const days = new Set(all.map((e) => e.date));
+    const blank = (e: Entry) => !e.mood && !JSON.stringify(e.blocks).includes('"text"');
+    // Keep days only this device has, except its empty "today" when the other
+    // device already started today (otherwise the date shows up twice).
+    const mine = local.filter((e) => !have.has(e.uid) && !(blank(e) && days.has(e.date)));
+    const next = docFromEntries(withToday([...all, ...mine]));
+    if (JSON.stringify(next) === JSON.stringify(docFromEntries(local))) return;
+    const head = ed.state.selection.head;
+    ed.chain()
+      .command(({ tr }) => {
+        tr.setMeta("allowDateline", true).setMeta("addToHistory", false);
+        return true;
+      })
+      .setContent(next, { emitUpdate: false })
+      .run();
+    ed.commands.setTextSelection(Math.min(head, ed.state.doc.content.size - 1));
+  }, [saveEntries, takeForEditor]);
+  useEffect(() => subscribe(() => applyRemote()), [subscribe, applyRemote]);
 
   const onCaretPage = useCallback(
     (page: number) => {
@@ -477,8 +487,9 @@ function Room({
     typingTimer.current = setTimeout(() => {
       typingRef.current = false;
       setTyping(false);
+      if (remoteWaiting.current) applyRemote();
     }, 1400);
-  }, [penSounds]);
+  }, [penSounds, applyRemote]);
 
   // When the diary opens, go straight to where you last wrote.
   useEffect(() => {
@@ -1037,7 +1048,7 @@ function Room({
                     {phase === "open" && sync.initial && (
                       <DiaryWriting
                         ref={writingRef}
-                        initial={sync.initial}
+                        getInitial={takeForEditor}
                         spineX={spineX}
                         visiblePages={visiblePages}
                         scale={scale}
@@ -1048,7 +1059,10 @@ function Room({
                         writingPages={writingPages}
                         onLayout={(l) => {
                           setWritingPages(l.writingPages);
-                          setLayout(l);
+                          // Same layout as before (most keystrokes): don't redraw the whole desk.
+                          setLayout((cur) =>
+                            JSON.stringify(cur) === JSON.stringify(l) ? cur : l,
+                          );
                         }}
                         onType={onType}
                       />

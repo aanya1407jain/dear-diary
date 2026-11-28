@@ -108,6 +108,12 @@ export const DatelineGuard = Extension.create({
 
 const inkKey = new PluginKey<DecorationSet>("inkSettle");
 const INK_MS = 650;
+/**
+ * Phones type through the keyboard's word composer. Wrapping letters in spans
+ * mid-word makes the editor redraw the word under the composer on every key,
+ * which is what makes typing stutter there: so no ink effect on touch screens.
+ */
+const plainTyping = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 /**
  * Freshly typed letters fade in like wet ink: each new character gets a
@@ -124,7 +130,7 @@ export const InkSettle = Extension.create({
           apply(tr, set) {
             if (tr.getMeta(inkKey) === "clear") return DecorationSet.empty;
             set = set.map(tr.mapping, tr.doc);
-            if (!tr.docChanged || tr.getMeta("addToHistory") === false) return set;
+            if (!tr.docChanged || tr.getMeta("addToHistory") === false || plainTyping()) return set;
             const added: Decoration[] = [];
             tr.steps.forEach((step, i) => {
               if (!(step instanceof ReplaceStep)) return;

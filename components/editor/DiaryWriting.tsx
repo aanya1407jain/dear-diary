@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
@@ -33,7 +33,8 @@ export type WritingHandle = {
 };
 
 export type WritingProps = {
-  initial: Entry[];
+  /** Called once, when the editor is created, for the entries to start with. */
+  getInitial: () => Entry[];
   /** Stage x of the spine (0 in single-page mode). */
   spineX: number;
   /** Which writing pages are on screen: page indexes into the book. */
@@ -81,10 +82,12 @@ function measureBlocks(root: HTMLElement, scale: number, lineGap: number, newDay
  * sit exactly in those pages' writing areas, and clipped to them.
  */
 export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function DiaryWriting(
-  { initial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onLayout, onType, newDayNewPage = true, writingPages = 1 },
+  { getInitial, spineX, visiblePages, scale, hidden, onChange, onCaretPage, onLayout, onType, newDayNewPage = true, writingPages = 1 },
   ref,
 ) {
   const g = useGeometry();
+  // Asked for once, right when the editor is made, so it is never an old copy.
+  const [initialEntries] = useState(getInitial);
   const newDayRef = useRef(newDayNewPage);
   newDayRef.current = newDayNewPage;
   const geoRef = useRef<Geometry>(g);
@@ -165,7 +168,7 @@ export const DiaryWriting = forwardRef<WritingHandle, WritingProps>(function Dia
       DatelineGuard,
       InkSettle,
     ],
-    content: docFromEntries(withToday(initial)),
+    content: docFromEntries(withToday(initialEntries)),
     editorProps: {
       attributes: {
         class: newDayNewPage ? "dd-flow new-day-page" : "dd-flow",

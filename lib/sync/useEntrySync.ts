@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { openJson, sealJsonSync, type Sealed } from "@/lib/crypto/aead";
 import { useVault } from "@/lib/vault/VaultProvider";
-import { mergeBlocks, type BlockJSON } from "./merge";
+import { healMerged, mergeBlocks, type BlockJSON } from "./merge";
 import { dropAllOutbox, dropOutbox, outboxFor, putOutbox, readCache, writeCache, type CachedRow } from "./store";
 
 /** One day of writing. Encrypted as a whole; the server sees none of it. */
@@ -22,11 +22,25 @@ type Known = {
   /** Plaintext JSON of the latest version we have (local or server). */
   json: string;
   entry: Entry;
+  /** The last version we know the server had: the common ground for a merge. */
+  base?: BlockJSON[];
+  /**
+   * What the editor is showing for this day. It can lag behind `entry` (a
+   * newer copy arrived while you were typing, or while the diary was shut).
+   * A lagging copy must never be saved back over the newer one.
+   */
+  shown: { json: string; blocks: BlockJSON[]; mood?: string };
 };
 
 const CTX = "entry";
 const payloadJson = (e: Entry) => JSON.stringify({ date: e.date, blocks: e.blocks, mood: e.mood ?? null });
 const hasWords = (e: Entry) => JSON.stringify(e.blocks).includes('"text"');
+const shownOf = (e: Entry, json = payloadJson(e)): Known["shown"] => ({ json, blocks: e.blocks, mood: e.mood });
+/** Undo what the old merge did to an entry (repeated paragraphs under a note). */
+const healed = (e: Entry): Entry => {
+  const blocks = healMerged(e.blocks);
+  return blocks === e.blocks ? e : { ...e, blocks };
+};
 
 /**
  * Keeps a diary's entries in sync:
@@ -72,7 +86,7 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
       for (const r of list) {
         let e: Entry;
         try {
-          e = await decrypt(r.data);
+          e = healed(await decrypt(r.data));
         } catch {
           continue; // unreadable: skip
         }
@@ -88,7 +102,16 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
           continue;
         }
         if (!cur || cur.json !== json) remoteChange = true;
-        known.current.set(e.uid, { rowId: r._id as Id<"entries">, rev: r.rev, orderKey: r.orderKey, json, entry: e });
+        known.current.set(e.uid, {
+          rowId: r._id as Id<"entries">,
+          rev: r.rev,
+          orderKey: r.orderKey,
+          json,
+          entry: e,
+          base: e.blocks,
+          // The editor keeps showing what it had until the new copy is handed to it.
+          shown: cur?.shown ?? shownOf(e, json),
+        });
       }
       return remoteChange;
     },
@@ -101,13 +124,16 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
       try {
         const e = await decrypt(item.data);
         const cur = known.current.get(e.uid);
+        const json = payloadJson(e);
         pending.current.add(e.uid);
         known.current.set(e.uid, {
           rowId: cur?.rowId,
           rev: cur?.rev ?? 0,
           orderKey: item.orderKey,
-          json: payloadJson(e),
+          json,
           entry: e,
+          base: cur?.base,
+          shown: shownOf(e, json),
         });
       } catch {
         /* skip */
@@ -132,32 +158,62 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
         // then, the item simply waits in the outbox for next time.
         for (const item of await outboxFor(diaryId)) {
           const k = known.current.get(item.uid);
+          /** Has a newer save for this day been queued meanwhile? (You typed more.) */
+          const superseded = async () => (await outboxFor(diaryId)).some((o) => o.uid === item.uid && o.queuedAt !== item.queuedAt);
+          /** What we just sent, as the new common ground (unknown if the diary has locked). */
+          const sentBlocks = async () => {
+            try {
+              return (await decrypt(item.data)).blocks;
+            } catch {
+              return undefined;
+            }
+          };
           if (!k?.rowId) {
             const res = await create({ diaryId, orderKey: item.orderKey, data: item.data });
             const cur = known.current.get(item.uid);
             if (cur) {
               cur.rowId = res.id;
               cur.rev = res.rev;
+              cur.base = await sentBlocks();
             }
           } else {
             const res = await saveMut({ id: k.rowId, baseRev: k.rev, data: item.data });
             if (res.status === "ok") {
               k.rev = res.rev;
+              k.base = await sentBlocks();
             } else {
-              // Someone else saved first: merge, never overwrite.
+              // The server has a version we haven't seen: merge, never overwrite.
               // (If the diary is locked, decrypt throws: the item stays queued
               // and is merged after the next unlock.)
-              const server = await decrypt(res.data);
+              if (await superseded()) {
+                // A newer save for this day is already queued: merge that one instead.
+                again.current = true;
+                continue;
+              }
+              const server = healed(await decrypt(res.data));
               const e = await decrypt(item.data);
-              const merged = mergeBlocks(server.blocks, e.blocks);
-              const result: Entry = { ...server, blocks: merged.blocks };
-              if (merged.changed) {
+              const merged = mergeBlocks(server.blocks, e.blocks, k.base);
+              const mood = e.mood ?? server.mood;
+              const result: Entry = { uid: server.uid, date: server.date, blocks: merged.blocks, ...(mood ? { mood } : {}) };
+              let rev = res.rev;
+              let landed = true;
+              if (payloadJson(result) !== payloadJson(server)) {
                 const data = vault.withMasterKeySync((key) => sealJsonSync(key, result, CTX));
                 const again2 = await saveMut({ id: k.rowId, baseRev: res.rev, data });
-                k.rev = again2.status === "ok" ? again2.rev : res.rev;
-              } else {
-                k.rev = res.rev;
+                landed = again2.status === "ok";
+                if (landed) rev = again2.rev;
               }
+              if (!landed) continue; // the server moved again: retried on the next pass, merged afresh
+              if (await superseded()) {
+                // You typed more while we merged. Leave our revision stale on
+                // purpose: the newer save then meets the server copy as a
+                // conflict and is merged into it, instead of replacing it.
+                k.base = e.blocks;
+                again.current = true;
+                continue;
+              }
+              k.rev = rev;
+              k.base = result.blocks;
               k.json = payloadJson(result);
               k.entry = result;
               pending.current.delete(item.uid);
@@ -226,21 +282,43 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
       const writes: Promise<void>[] = [];
       let maxKey: string | null = null;
       for (const k of known.current.values()) if (!maxKey || k.orderKey > maxKey) maxKey = k.orderKey;
+      let caughtUp = false;
       for (const e of entries) {
         const json = payloadJson(e);
         const cur = known.current.get(e.uid);
-        if (cur?.json === json) continue;
+        if (cur?.json === json) {
+          cur.shown = shownOf(e, json);
+          continue;
+        }
         if (!cur && !hasWords(e) && !e.mood) continue; // don't save a brand-new empty day
+        let next = e;
+        let nextJson = json;
+        if (cur && cur.shown.json !== cur.json) {
+          // The editor is still showing an older copy of this day.
+          if (json === cur.shown.json) continue; // ...and you didn't touch it: nothing to save
+          // You wrote on top of the older copy: fold your changes into the newer one.
+          const merged = mergeBlocks(cur.entry.blocks, e.blocks, cur.shown.blocks);
+          const mood = e.mood !== cur.shown.mood ? e.mood : cur.entry.mood;
+          next = { uid: e.uid, date: e.date, blocks: merged.blocks, ...(mood ? { mood } : {}) };
+          nextJson = payloadJson(next);
+          caughtUp = true;
+          if (nextJson === cur.json) {
+            cur.shown = shownOf(e, json);
+            continue;
+          }
+        }
         const orderKey = cur?.orderKey ?? generateKeyBetween(maxKey, null);
         if (!cur) maxKey = orderKey;
-        const data = sealJsonSync(key, e, CTX);
-        known.current.set(e.uid, { rowId: cur?.rowId, rev: cur?.rev ?? 0, orderKey, json, entry: e });
+        const data = sealJsonSync(key, next, CTX);
+        known.current.set(e.uid, { rowId: cur?.rowId, rev: cur?.rev ?? 0, orderKey, json: nextJson, entry: next, base: cur?.base, shown: shownOf(e, json) });
         pending.current.add(e.uid);
         writes.push(putOutbox({ uid: e.uid, diaryId, orderKey, data, queuedAt: Date.now() + Math.random() }));
       }
+      // The editor needs the folded-together version back.
+      if (caughtUp) queueMicrotask(notify);
       return writes;
     },
-    [diaryId],
+    [diaryId, notify],
   );
 
   const save = useCallback(
@@ -263,6 +341,16 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
     [queue, flush],
   );
 
+  /**
+   * Everything we know, newest versions, in order: for putting into the
+   * editor. Call it at the moment the editor takes the content, because it
+   * also records that the editor is now showing exactly this.
+   */
+  const takeForEditor = useCallback(() => {
+    for (const k of known.current.values()) k.shown = shownOf(k.entry, k.json);
+    return ordered();
+  }, [ordered]);
+
   const subscribe = useCallback((fn: (entries: Entry[]) => void) => {
     listeners.current.add(fn);
     return () => {
@@ -282,5 +370,5 @@ export function useEntrySync(diaryId: Id<"diaries"> | undefined) {
     [removeMut],
   );
 
-  return { initial, status, save, saveWithKey, subscribe, removeEntry, hasPending: () => pending.current.size > 0 };
+  return { initial, status, save, saveWithKey, subscribe, takeForEditor, removeEntry, hasPending: () => pending.current.size > 0 };
 }
