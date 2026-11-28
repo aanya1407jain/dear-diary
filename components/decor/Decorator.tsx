@@ -546,10 +546,13 @@ export function Decorator({
             </button>
           </div>
         </div>
-        {header && <div className="border-b border-ink/10 px-4 py-2">{header}</div>}
-        <p className="px-4 pt-1 font-hand text-sm text-ink-soft" aria-live="polite">
-          {busy ?? saved}
-        </p>
+        {/* One slim row on phones (the drawer is short there), two on bigger screens. */}
+        <div className="flex items-center justify-between gap-2 border-b border-ink/10 px-4 py-1 md:block md:border-0 md:p-0">
+          {header && <div className="min-w-0 md:border-b md:border-ink/10 md:px-4 md:py-2">{header}</div>}
+          <p className="shrink-0 font-hand text-sm text-ink-soft md:px-4 md:pt-1" aria-live="polite">
+            {busy ?? saved}
+          </p>
+        </div>
 
         {sel && sel.type !== "doodle" && sel.type !== "frame" && (
           <div className="flex flex-wrap items-center gap-1 border-b border-ink/10 px-3 py-1.5 font-hand text-base">
@@ -576,7 +579,7 @@ export function Decorator({
         )}
 
         {tools.length > 1 && (
-        <nav className="flex flex-wrap gap-1 px-3 pt-2" aria-label="Tools">
+        <nav className="dd-row flex gap-1 overflow-x-auto px-3 pt-2 md:flex-wrap" aria-label="Tools">
           {tools.map(([t, label]) => (
             <button
               key={t}
@@ -596,14 +599,14 @@ export function Decorator({
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           {tool === "stickers" && (
             <>
-              <div className="mb-2 flex flex-wrap gap-1">
+              <div className="dd-row mb-2 flex gap-1 overflow-x-auto pb-1 md:flex-wrap">
                 {STICKER_PACKS.map((p) => (
-                  <button key={p.id} onClick={() => setPack(p.id)} className={`rounded-full px-2 font-hand text-base ${pack === p.id ? "bg-accent text-accent-ink" : "ring-1 ring-ink/15"}`}>
+                  <button key={p.id} onClick={() => setPack(p.id)} className={`shrink-0 whitespace-nowrap rounded-full px-2 font-hand text-base ${pack === p.id ? "bg-accent text-accent-ink" : "ring-1 ring-ink/15"}`}>
                     {p.name.toLowerCase()}
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-5 gap-2 md:grid-cols-4">
                 {STICKER_PACKS.find((p) => p.id === pack)!.stickers.map((s) => (
                   <button
                     key={s.id}

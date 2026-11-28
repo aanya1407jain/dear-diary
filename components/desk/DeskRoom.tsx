@@ -92,14 +92,31 @@ function useViewport() {
   // after unlock), so the book never starts at a wrong size and animates from it.
   const [vp, setVp] = useState(() =>
     typeof window === "undefined"
-      ? { w: 1280, h: 800 }
-      : { w: window.innerWidth, h: window.innerHeight },
+      ? { w: 1280, h: 800, kb: 0 }
+      : { w: window.innerWidth, h: window.innerHeight, kb: 0 },
   );
   useEffect(() => {
-    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    const vv = window.visualViewport;
+    const on = () => {
+      // How much of the screen the on-screen keyboard covers (0 when it's
+      // down, or when the page is pinch-zoomed and the numbers mean nothing).
+      const kb =
+        vv && Math.abs(vv.scale - 1) < 0.01
+          ? Math.max(0, Math.round(window.innerHeight - vv.height))
+          : 0;
+      setVp((p) =>
+        p.w === window.innerWidth && p.h === window.innerHeight && p.kb === kb
+          ? p
+          : { w: window.innerWidth, h: window.innerHeight, kb },
+      );
+    };
     on();
     window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
+    vv?.addEventListener("resize", on);
+    return () => {
+      window.removeEventListener("resize", on);
+      vv?.removeEventListener("resize", on);
+    };
   }, []);
   return vp;
 }
@@ -331,9 +348,16 @@ function Room({
   // bottom on phones; the book makes room instead of hiding under them.
   const dockInset = single || phase !== "open" ? 0 : dock ? 466 : 100;
   const sheetUp = single && phase === "open" && dock !== null;
+  // Phone with a drawer open: the page gets the gap between the top bar and
+  // the toolbar that sits on top of the drawer (46dvh tall).
+  const SHEET_TOP = 60;
+  // Phone keyboard up: slide the page to the top so the line you're writing
+  // on isn't hiding behind the keys.
+  const keysUp = single && phase === "open" && dock === null && vp.kb > 120;
+  const sheetRoom = Math.max(160, vp.h * 0.54 - 86 - SHEET_TOP);
   const scale = Math.min(
     single ? (vp.w * 0.9) / W : ((vp.w - dockInset) * 0.92) / stageW,
-    (vp.h * (single ? (sheetUp ? 0.4 : 0.7) : 0.8)) / H,
+    single ? (sheetUp ? sheetRoom : vp.h * 0.7) / H : (vp.h * 0.8) / H,
     1.35,
   );
   const pos = single ? pageIdx : Math.ceil(pageIdx / 2);
@@ -378,14 +402,20 @@ function Room({
           : next,
       );
     };
-    // Follow the book while it settles (it slides over when the drawer opens).
+    // Follow the book while it settles (it slides over when the drawer opens),
+    // then stop: measuring every frame forever drains a phone.
     let raf = 0;
+    const until = performance.now() + 1500;
     const loop = () => {
       measure();
-      raf = requestAnimationFrame(loop);
+      if (performance.now() < until) raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", measure);
+    };
   }, [decorGroup, tgt, pos, single, stageW, W, scale, dockInset]);
 
   // Save the last words synchronously right before the diary locks.
@@ -884,14 +914,14 @@ function Room({
             style={{
               position: "absolute",
               left: `calc(50% - ${stageW / 2}px + ${shiftX * scale + dockInset / 2}px)`,
-              top: `calc(50% - ${H / 2}px - ${sheetUp ? vp.h * 0.22 : single && phase === "open" ? 30 : 0}px)`,
+              top: `calc(50% - ${H / 2}px - ${sheetUp ? vp.h / 2 - (SHEET_TOP + sheetRoom / 2) : keysUp ? Math.max(30, vp.h / 2 - (SHEET_TOP + (H * scale) / 2)) : single && phase === "open" ? 30 : 0}px)`,
               width: stageW,
               height: H,
               transform: `scale(${scale})`,
               transformOrigin: "center",
               transition: reduce
                 ? undefined
-                : "left 1s cubic-bezier(.45,.05,.25,1), transform .4s ease",
+                : "left 1s cubic-bezier(.45,.05,.25,1), top .3s ease, transform .4s ease",
             }}
           >
             {/* The little lift / tilt when you pick the diary up. */}

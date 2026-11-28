@@ -8,13 +8,14 @@ import { FONT_CHOICES, fontStack } from "@/lib/fonts";
 
 export type DockTool = "text" | "decorate" | "photos" | "borders" | "templates" | "bookmarks";
 
-const ITEMS: { id: DockTool; icon: string; label: string; hint: string }[] = [
-  { id: "text", icon: "Aa", label: "Text & fonts", hint: "fonts, ink colour, highlighter" },
-  { id: "decorate", icon: "✿", label: "Decorate", hint: "stickers, cutouts, washi, words, doodles" },
-  { id: "photos", icon: "📷", label: "Photos", hint: "add photos from your phone or computer" },
-  { id: "borders", icon: "▢", label: "Borders", hint: "page borders & frames" },
-  { id: "templates", icon: "▤", label: "Templates", hint: "ready-made page layouts" },
-  { id: "bookmarks", icon: "🔖", label: "Bookmarks", hint: "make & find bookmarks" },
+/** `short` is the name used on phones, where eight buttons share one row. */
+const ITEMS: { id: DockTool; icon: string; label: string; short: string; hint: string }[] = [
+  { id: "text", icon: "Aa", label: "Text & fonts", short: "Text", hint: "fonts, ink colour, highlighter" },
+  { id: "decorate", icon: "✿", label: "Decorate", short: "Decor", hint: "stickers, cutouts, washi, words, doodles" },
+  { id: "photos", icon: "📷", label: "Photos", short: "Photos", hint: "add photos from your phone or computer" },
+  { id: "borders", icon: "▢", label: "Borders", short: "Borders", hint: "page borders & frames" },
+  { id: "templates", icon: "▤", label: "Templates", short: "Layouts", hint: "ready-made page layouts" },
+  { id: "bookmarks", icon: "🔖", label: "Bookmarks", short: "Marks", hint: "make & find bookmarks" },
 ];
 
 /**
@@ -37,13 +38,14 @@ export function Dock({ active, onPick, onNewPage, canNewPage, customiseHref }: {
           type="button"
           onClick={() => onPick(active === it.id ? null : it.id)}
           aria-pressed={active === it.id}
+          aria-label={it.label}
           title={`${it.label}: ${it.hint}`}
           className={`dd-dock-btn ${active === it.id ? "is-on" : ""}`}
         >
           <span className="text-xl leading-none" aria-hidden>
             {it.icon}
           </span>
-          <span className="text-[13px] leading-tight">{it.label}</span>
+          <DockLabel full={it.label} short={it.short} />
         </button>
       ))}
       {canNewPage && (
@@ -51,16 +53,25 @@ export function Dock({ active, onPick, onNewPage, canNewPage, customiseHref }: {
           <span className="text-xl leading-none" aria-hidden>
             📄
           </span>
-          <span className="text-[13px] leading-tight">New page</span>
+          <DockLabel full="New page" short="Page" />
         </button>
       )}
       <Link href={customiseHref} title="Diary look: cover, colours, paper, ink, ribbon" className="dd-dock-btn">
         <span className="text-xl leading-none" aria-hidden>
           🎨
         </span>
-        <span className="text-[13px] leading-tight">Diary look</span>
+        <DockLabel full="Diary look" short="Look" />
       </Link>
     </motion.nav>
+  );
+}
+
+function DockLabel({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className="text-[11.5px] leading-tight md:hidden">{short}</span>
+      <span className="hidden text-[13px] leading-tight md:inline">{full}</span>
+    </>
   );
 }
 

@@ -21,8 +21,8 @@ import { DARKNESS, LIGHT, SceneProps, SURFACE } from "./scenes";
 
 /**
  * The room around the diary. The surface, props and light come from the
- * diary's theme (see scenes.tsx). Layers drift a little with the mouse (or
- * phone tilt) for depth.
+ * diary's theme (see scenes.tsx). Layers drift a little with the mouse for
+ * depth.
  */
 
 function useParallax() {
@@ -39,17 +39,10 @@ function useParallax() {
       x.set(e.clientX / window.innerWidth - 0.5);
       y.set(e.clientY / window.innerHeight - 0.5);
     };
-    const onTilt = (e: DeviceOrientationEvent) => {
-      if (e.gamma == null || e.beta == null) return;
-      x.set(Math.max(-0.5, Math.min(0.5, e.gamma / 60)));
-      y.set(Math.max(-0.5, Math.min(0.5, (e.beta - 45) / 60)));
-    };
+    // Mouse only. Tilting a phone used to drive this too, but the sensor never
+    // rests, so every layer of the room was repainting all the time.
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("deviceorientation", onTilt);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("deviceorientation", onTilt);
-    };
+    return () => window.removeEventListener("pointermove", onMove);
   }, [reduce, x, y]);
 
   return { sx, sy };

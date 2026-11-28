@@ -448,8 +448,9 @@ select.ink-input option,
 .dd-drawer {
   left: 8px;
   right: 8px;
-  bottom: 8px;
-  max-height: 46dvh;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  /* Always the full 46dvh on phones: the toolbar sits right on top of it. */
+  height: 46dvh;
   border-radius: 14px;
   overflow: hidden;
 }
@@ -460,24 +461,26 @@ select.ink-input option,
     top: 64px;
     bottom: 12px;
     width: 360px;
-    max-height: none;
+    height: auto;
   }
 }
 .dd-dock {
   left: 8px;
   right: 8px;
-  bottom: calc(46dvh + 16px);
-  justify-content: center;
+  bottom: calc(46dvh + 16px + env(safe-area-inset-bottom, 0px));
+  justify-content: space-between;
   border-radius: 16px;
-  overflow-x: auto;
+  overflow: hidden;
 }
 .dd-dock-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-width: 58px;
-  padding: 6px 4px;
+  /* Phones: every button gets an equal share of the row, so none is cut off. */
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 2px;
   border-radius: 12px;
   color: #fbf3e4;
   transition: background 0.15s ease;
@@ -494,7 +497,7 @@ select.ink-input option,
   outline-offset: 2px;
 }
 .dd-dock.is-idle {
-  bottom: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
   .dd-dock,
@@ -506,4 +509,67 @@ select.ink-input option,
     flex-direction: column;
     width: 78px;
   }
+  .dd-dock-btn {
+    flex: none;
+    padding: 6px 4px;
+  }
+}
+
+/* ───────── phones & tablets: keep it light ─────────
+ * Full-screen blending, live SVG filters and frosted glass make scrolling,
+ * typing and page turns stutter on phone GPUs. They get the same look with
+ * flat, cheap paint instead. */
+@media (pointer: coarse), (max-width: 767px) {
+  .room-grain::after {
+    display: none;
+  }
+  .dd-wobble {
+    filter: none;
+  }
+  .dd-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(22, 13, 8, 0.88);
+  }
+  .dd-flow {
+    text-shadow: none;
+  }
+  .ink-new {
+    animation-name: ink-settle-lite;
+    animation-duration: 0.35s;
+  }
+  .dd-twinkle,
+  .dd-flicker,
+  .dd-invite span span:nth-child(2) {
+    animation: none;
+  }
+  .paper {
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 10px 24px -10px rgba(0, 0, 0, 0.55);
+  }
+}
+@keyframes ink-settle-lite {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Phones: keep clear of the notch and the home bar; no grey flash on tap. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* A row that scrolls sideways under the thumb, without a scrollbar. */
+.dd-row {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.dd-row::-webkit-scrollbar {
+  display: none;
 }
