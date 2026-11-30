@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ConvexAuthNextjsServerProvider } from "@/lib/auth/server";
 import { defaultThemeId, themes, themeVars } from "@/themes";
 import { fontVariables } from "./fonts";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={fontVariables}>
       <body style={themeVars(themes[defaultThemeId])} className="min-h-dvh">
         <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>
+        <SiteAnalytics />
       </body>
     </html>
   );

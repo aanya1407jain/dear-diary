@@ -15,6 +15,7 @@ export default function Page() {
         <li>Only your diary passphrase (or your 24 recovery words) can unlock them. We never see either.</li>
         <li>Our servers only hold scrambled data, plus things like when something was saved.</li>
         <li>No ads, no trackers on your diary, and nothing ever reads what you write.</li>
+        <li>On the public pages only (home, log in, sign up, this page) we count anonymous visits with Vercel Analytics: no cookies, and nothing from inside your diary.</li>
       </ul>
     </main>
   );
